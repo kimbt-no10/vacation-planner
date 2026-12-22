@@ -51,7 +51,7 @@ function clock(items, kid, o = {}) {
   for (let h = 0; h < 24; h++) {
     const big = h % 3 === 0, [x1, y1] = pt(h * 60, 124), [x2, y2] = pt(h * 60, big ? 130 : 128);
     s += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#8a8378" stroke-width="1.5"/>`;
-    if (big) { const [x, y] = pt(h * 60, 140); s += `<text x="${x}" y="${y}" class="hr">${h === 0 ? 12 : h > 12 ? h - 12 : h}</text>`; }
+    if (big) { const [x, y] = pt(h * 60, 140); s += `<text x="${x}" y="${y}" class="hr">${h === 0 ? '밤 12' : h === 12 ? '낮 12' : h > 12 ? h - 12 : h}</text>`; }
   }
   const wake = kid.wake, bed = kid.bed, end = wake + 1440, night = bed < wake ? bed + 1440 : bed;
   s += `<path d="${wedge(night, end)}" fill="#2a3a63"/>`;

@@ -56,6 +56,11 @@ const Store = {
     try { await this.auth.currentUser.updatePassword(this._pw(pin)); }
     catch (e) { throw { say: /recent-login/.test(e.code) ? '‘나가기’를 눌러 다시 들어온 뒤에 바꿔 주세요.' : '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; }
   },
+  // 승인된 계획표를 날마다의 계획 문서로 한꺼번에 저장. 체크·사진(prog)은 건드리지 않음
+  async saveDays(sets, dels) {
+    const jobs = [...sets.map(d => b => b.set(this.fs.doc(`days/${d.kid}_${d.date}`), d)), ...dels.map(id => b => b.delete(this.fs.doc('days/' + id)))];
+    for (let i = 0; i < jobs.length; i += 400) { const b = this.fs.batch(); jobs.slice(i, i + 400).forEach(j => j(b)); await b.commit(); }
+  },
   face(id) { return this._faces[id] || BLANK; },
 
   // 사진: 무료 저장소(Firestore)에 작게 줄여 한 장당 문서 하나로 저장
