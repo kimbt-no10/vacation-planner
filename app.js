@@ -554,6 +554,7 @@ const setItemPhoto = (k, date, item, id) => editDay(k, date, canDo, d => { const
 $('#sheet').addEventListener('cancel', e => { e.preventDefault(); close(); });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') close(true); });
 $('#sheet').addEventListener('keydown', e => { if (S.sheet?.kind === 'pin' && (/^\d$/.test(e.key) || e.key === 'Backspace')) { e.preventDefault(); A.key(e.key === 'Backspace' ? 'back' : e.key); } });
+addEventListener('pageshow', e => { if (e.persisted) render(); }); // 뒤로 가기로 돌아왔을 때 멈춘 화면 되살리기
 let hidAt = 0; // 부모님 화면은 2분 이상 자리를 비우면 자동으로 잠김
 document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else { if (S.who === 'parent' && Date.now() - hidAt > 120000) { S.who = null; close(true); } newDay(); render(); checkNew(); } });
 setInterval(() => { if (!document.hidden && !S.sheet) { newDay(); render(); } }, 60000);
