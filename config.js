@@ -2,5 +2,5 @@
 window.FIREBASE_CONFIG = {
   projectId: 'vacation-planner-2a59c',
   authDomain: 'vacation-planner-2a59c.firebaseapp.com',
-  apiKey: ''
+  apiKey: 'AIzaSyB0_Dp6fJknDkv-8uG02eVCb4dOl66WKYA'
 };
