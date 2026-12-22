@@ -20,9 +20,9 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 /* ---------- 상태 ---------- */
 const COLORS = { coral: '#d3412a', blue: '#1763c6', berry: '#c2255c', teal: '#0b7285' };
 const D = { cfg: null, days: new Map(), points: [], rewards: [], requests: [], goals: [], fixed: [] };
-const S = { who: null, tab: 'day', date: today(), ptab: 'inbox', month: today().slice(0, 7), sheet: null, setup: null, late: false, dead: false };
+const S = { who: null, tab: 'day', date: today(), ptab: 'inbox', month: today().slice(0, 7), sheet: null, setup: null, late: false, dead: false, day: today(), wk: 0, more: 5 };
 let ready = { cfg: false, days: false }, sheetStack = [];
-const kidOf = id => D.cfg.kids.find(k => k.id === id);
+const kidOf = id => D.cfg?.kids.find(k => k.id === id);
 const dayId = (k, d) => `${k}_${d}`;
 const dayOf = (k, d) => D.days.get(dayId(k, d));
 const itemsOf = day => Object.entries(day?.items || {}).map(([id, i]) => ({ ...i, id, start: int(i.start), len: int(i.len, 30) })).sort((a, b) => a.start - b.start);
@@ -129,8 +129,8 @@ function logIn(id, name) {
 function vKid() {
   const k = kidOf(S.who);
   return `<div class="kidapp" style="--k:${COLORS[k.color]}"><div class="topbar">${btn('home', animal(k.animal) + `<b>${esc(k.name)}</b>`, 'me')}${btn('ktab', `${balance(k.id)}P`, 'pts', 'pt')}</div>
-  ${S.tab === 'day' ? vDay(k) : S.tab === 'goal' ? vGoals(k) : vPoints(k)}</div>
-  <nav style="--k:${COLORS[k.color]}">${[['day', 'day', '하루 계획'], ['goal', 'flag', '방학 목표'], ['pt', 'gift', '포인트']].map(([t, i, n]) => `<button data-a="ktab" data-v="${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${icon(i)}${n}</button>`).join('')}</nav>`;
+  ${S.tab === 'day' ? vDay(k) : S.tab === 'goal' ? vGoals(k) : S.tab === 'book' ? vBook(k) : vPoints(k)}</div>
+  <nav style="--k:${COLORS[k.color]}">${[['day', 'day', '하루 계획'], ['goal', 'flag', '목표'], ['book', 'book', '일기장'], ['pt', 'gift', '포인트']].map(([t, i, n]) => `<button data-a="ktab" data-v="${t}" ${S.tab === t ? 'aria-current="page"' : ''}>${icon(i)}${n}</button>`).join('')}</nav>`;
 }
 function weekStrip(k) {
   const d = toDate(S.date), mon = addDays(S.date, -((d.getDay() + 6) % 7));
@@ -142,6 +142,9 @@ function vDay(k) {
   const head = `<div class="hero">${weekStrip(k)}<h1>${isT ? '오늘' : dayName(S.date)} ${doing ? '할 일' : '계획'}</h1>
     ${clock(its, k, { paint: doing, now: isT ? nowMin() : null, mid: doing ? `${n}/${its.length}` : its.length ? its.length + '개' : '', sub: doing ? '했어요' : its.length ? '할 일' : '', act: doing ? 'item' : editable(day) && !past ? 'edit' : '' })}</div>`;
   let b = '';
+  const ch = isT && D.points.find(p => p.cheer && p.kid === k.id && ymd(new Date(p.at)) === today());
+  if (ch) b += `<div class="note cheer">${icon('heart')}<div><b>부모님의 응원</b><p>${esc(ch.label)}</p></div></div>`;
+  const tmr = addDays(today(), 1), next = isT && ['done', 'paid'].includes(st) && editable(dayOf(k.id, tmr)) ? btn('date', '내일 계획 쓰기', 'soft wide', tmr) : '';
   if (editable(day)) {
     if (past) return head + `<div class="pad">${empty(k.animal, '지나간 날이에요', '계획은 오늘이나 앞으로 올 날만 쓸 수 있어요.', btn('date', '오늘로 가기', 'go', today()))}</div>`;
     if (st === 'back') b += `<div class="note warn"><b>부모님이 다시 고쳐 달래요</b><p>${esc(day.note) || '계획을 한 번 더 살펴봐 주세요.'}</p></div>`;
@@ -154,17 +157,57 @@ function vDay(k) {
       ${btn('send', '부모님께 보내기', 'go')}<p class="hint">부모님이 승인하면 더는 고칠 수 없어요.</p>`;
     }
   } else if (st === 'sent') {
-    b = `<div class="note">${animal(k.animal)}<div><b>부모님이 확인하고 있어요</b><p>승인되기 전까지는 다시 고칠 수 있어요.</p></div></div>${btn('recall', '다시 고칠래요', 'soft wide')}<h2>보낸 계획</h2>${plainList(its)}`;
+    b += `<div class="note">${animal(k.animal)}<div><b>부모님이 확인하고 있어요</b><p>승인되기 전까지는 다시 고칠 수 있어요.</p></div></div>${btn('recall', '다시 고칠래요', 'soft wide')}<h2>보낸 계획</h2>${plainList(its)}`;
   } else {
     if (st === 'paid') b += `<div class="note paid">${stamp(day.paid.pts)}<div><b>${int(day.paid.pts)}포인트를 받았어요</b><p>${esc(day.paid.msg) || '오늘도 수고했어요!'}</p></div></div>`;
     else if (st === 'done') b += `<div class="note">${mood(day.report.mood)}<div><b>검사를 기다리고 있어요</b><p>${esc(day.report.line) || '하루를 잘 마무리했어요.'}</p></div></div>`;
     else b += `<p class="locked">${icon('lock')} 부모님이 승인한 계획이에요${day.note ? `. “${esc(day.note)}”` : ''}</p>`;
-    b += `<ul class="list do">${its.map(i => `<li class="${i.done ? 'done' : ''} ${S.pop === i.id ? 'pop' : ''}">${catTile(i.cat)}<button class="mid" data-a="item" data-v="${i.id}"><b>${esc(i.title)}</b><span>${hm(i.start)} · ${dur(i.len)}</span>${needs(i) || i.photos?.length ? `<span class="has">${icon('cam')}${i.photos?.length ? `사진 ${i.photos.length}장` : '사진이 필요해요'}</span>` : ''}</button>
+    if (st === 'ok' && isT) b += nowCard(its);
+    b += next + `<ul class="list do">${its.map(i => `<li class="${i.done ? 'done' : ''} ${S.pop === i.id ? 'pop' : ''}">${catTile(i.cat)}<button class="mid" data-a="item" data-v="${i.id}"><b>${esc(i.title)}</b><span>${hm(i.start)} · ${dur(i.len)}</span>${needs(i) || i.photos?.length ? `<span class="has">${icon('cam')}${i.photos?.length ? `사진 ${i.photos.length}장` : '사진이 필요해요'}</span>` : ''}</button>
       ${needs(i) && st !== 'paid' && S.date <= today() ? `<button class="ico" data-a="item" data-v="${i.id}" aria-label="${esc(i.title)} 사진 올리기">${icon('cam')}</button>` : ''}<button class="tick" data-a="tick" data-v="${i.id}" aria-pressed="${!!i.done}" aria-label="${esc(i.title)} 했어요" ${st === 'paid' || S.date > today() ? 'disabled' : ''}>${icon('check')}</button></li>`).join('')}</ul>`;
     if (st === 'ok' && S.date <= today()) b += btn('finish', n === its.length ? '다 했어요! 검사받기' : '하루 마무리하고 검사받기', 'go') + `<p class="hint">${n < its.length ? `아직 ${its.length - n}개 남았어요.` : '계획표를 전부 색칠했어요!'}</p>`;
     if (S.date > today()) b += '<p class="hint">그날이 되면 하나씩 체크할 수 있어요.</p>';
   }
   return head + `<div class="pad">${b}</div>`;
+}
+// 지금 할 일, 없으면 다음 할 일
+function nowCard(its) {
+  const t = nowMin(), left = its.filter(i => !i.done), cur = left.find(i => i.start <= t && t < i.start + i.len), i = cur || left.find(x => x.start > t);
+  if (!i) return '';
+  const run = timerOf(i.id);
+  return `<div class="now1">${catTile(i.cat)}<div class="mid"><span>${cur ? '지금 할 일' : '다음 할 일'}</span><b>${esc(i.title)}</b><span>${cur ? `${hm(i.start + i.len)}까지` : `${hm(i.start)}에 시작`}</span></div>${btn('timer', `${icon('day')} ${run ? '<span class="tmleft">' + clockLeft() + '</span>' : '타이머'}`, 'soft', i.id)}</div>`;
+}
+const timerOf = id => S.timer && S.timer.who === S.who && S.timer.date === today() && S.timer.id === id ? S.timer : null;
+const clockLeft = () => { const s = Math.max(0, Math.ceil((S.timer.end - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+
+/* ---------- 일기장과 뱃지 ---------- */
+const good = d => itemsOf(d).filter(i => d.paid ? d.paid.ok?.[i.id] : i.done);
+function diary(k) {
+  const ds = [...D.days.values()].filter(d => d.kid === k.id && (d.paid || (d.status === 'ok' && d.report))).sort((a, b) => a.date < b.date ? 1 : -1);
+  if (!ds.length) return empty(k.animal, '아직 비어 있어요', '하루를 마무리하면 한 줄 일기와 사진이 여기에 모여요.');
+  return ds.slice(0, S.more).map(d => { const its = itemsOf(d), ph = its.map(i => photos(i)).join(''), memo = its.filter(i => i.memo); return `<article class="page"><div class="gh">${d.report ? mood(d.report.mood) : ''}<div><b>${dayName(d.date)}</b><span>${its.length}개 중 ${good(d).length}개 해냈어요</span></div></div>${d.report?.line ? `<p class="line">${esc(d.report.line)}</p>` : ''}${ph ? `<div class="phs">${ph}</div>` : ''}${memo.map(i => `<p class="memo"><b>${esc(i.title)}</b> ${esc(i.memo)}</p>`).join('')}${d.paid?.msg ? `<p class="reply">${icon('heart')} ${esc(d.paid.msg)}</p>` : ''}</article>`; }).join('') + (ds.length > S.more ? btn('more', '지난 일기 더 보기', 'soft wide') : '');
+}
+function badges(k) {
+  const paid = [...D.days.values()].filter(d => d.kid === k.id && d.paid).sort((a, b) => a.date < b.date ? -1 : 1), n = {};
+  paid.forEach(d => good(d).forEach(i => n[i.cat] = (n[i.cat] || 0) + 1));
+  let run = 0, best = 0, last; paid.forEach(d => { run = last && gap(last, d.date) === 1 ? run + 1 : 1; last = d.date; best = Math.max(best, run); });
+  const sum = (...c) => c.reduce((s, x) => s + (n[x] || 0), 0), goals = D.goals.filter(g => g.kid === k.id && int(g.now) >= int(g.target, 1)).length;
+  return [['첫 도장', 'etc', paid.length, 1], ['3일 연속', 'sport', best, 3], ['7일 연속', 'sport', best, 7], ['도장 10개', 'etc', paid.length, 10], ['도장 30개', 'etc', paid.length, 30],
+    ['책벌레', 'read', sum('read'), 10], ['공부 대장', 'study', sum('study', 'hw'), 20], ['정리 대장', 'tidy', sum('tidy', 'chore'), 10], ['튼튼이', 'out', sum('sport', 'out'), 10], ['예술가', 'art', sum('art', 'music'), 10], ['목표 달성', 'academy', goals, 1], ['목표 3개', 'academy', goals, 3]]
+    .map(([t, c, v, need]) => ({ t, c, v: Math.min(v, need), need, on: v >= need }));
+}
+function vBook(k) {
+  const bs = badges(k);
+  return `<div class="hero low"><h1>나의 방학 일기장</h1><p>뱃지 ${bs.length}개 중 ${bs.filter(b => b.on).length}개를 모았어요</p></div><div class="pad"><div class="badges">${bs.map(b => `<div class="${b.on ? 'on' : ''}"><i style="--c:${b.c === 'etc' ? '#d3412a' : cat(b.c).c}">${b.c === 'academy' ? icon('flag') : svgPath(cat(b.c).p)}</i><b>${b.t}</b><span>${b.on ? '모았어요!' : `${b.v}/${b.need}`}</span></div>`).join('')}</div><h2>하루하루</h2>${diary(k)}</div>`;
+}
+// 부모님용 한 주 요약
+function weekSum(k) {
+  const mon = addDays(today(), -((toDate(today()).getDay() + 6) % 7) + S.wk * 7), ds = [0, 1, 2, 3, 4, 5, 6].map(i => dayOf(k.id, addDays(mon, i))), on = ds.filter(d => d?.status === 'ok');
+  const all = on.reduce((s, d) => s + itemsOf(d).length, 0), did = on.flatMap(good), g = { learn: ['배우기', '#2f7de1', 0], move: ['움직이기', '#e8590c', 0], fun: ['놀고 쉬기', '#e2a400', 0] };
+  did.forEach(i => { const x = g[cat(i.cat).g]; if (x) x[2] += i.len; }); const max = Math.max(60, ...Object.values(g).map(x => x[2]));
+  return `<div class="weeks"><h3>한 주 돌아보기</h3><div class="chips">${[[0, '이번 주'], [-1, '지난주']].map(([v, t]) => `<button data-a="wk" data-v="${v}" aria-pressed="${S.wk === v}">${t}</button>`).join('')}</div>
+    <div class="mrow">${ds.map((d, i) => `<span>${'월화수목금토일'[i]}${d?.report && d.status === 'ok' ? mood(d.report.mood) : '<i></i>'}</span>`).join('')}</div>
+    ${all ? `<p>할 일 ${all}개 중 <b>${did.length}개</b>를 해냈어요 (${Math.round(did.length / all * 100)}%)</p>${Object.values(g).map(([n, c, m]) => `<div class="bar"><span>${n}</span><i><b style="width:${m / max * 100}%;background:${c}"></b></i><em>${dur(m)}</em></div>`).join('')}` : '<p>승인된 계획이 아직 없어요.</p>'}</div>`;
 }
 const plainList = its => `<ul class="list">${its.map(i => `<li>${catTile(i.cat)}<div class="mid"><b>${esc(i.title)}</b><span>${hm(i.start)} · ${dur(i.len)}</span></div></li>`).join('')}</ul>`;
 const goalCard = (g, own) => { const p = Math.min(1, int(g.now) / Math.max(1, int(g.target, 1))); return `<div class="goal ${p >= 1 ? 'full' : ''}"><div class="gh"><b>${esc(g.title)}</b><span>${int(g.now)} / ${int(g.target)}${esc(g.unit)}</span></div><i class="prog"><b style="width:${p * 100}%"></b></i>${own ? `<div class="gb">${btn('gdel', '지우기', 'txt', g.id)}<span></span><button class="ico" data-a="gstep" data-v="${g.id}|-1" aria-label="하나 빼기">${icon('minus')}</button><button class="ico on" data-a="gstep" data-v="${g.id}|1" aria-label="하나 더하기">${icon('plus')}</button></div>` : ''}</div>`; };
@@ -184,7 +227,7 @@ function vPoints(k) {
     ${rq.length ? `<ul class="log">${rq.map(r => `<li><span>${esc(r.title)}</span><b>${{ wait: '기다리는 중', ok: '받았어요', no: '다음에 하기' }[r.status]}</b></li>`).join('')}</ul>` : ''}
     ${calendar(k)}<h2>포인트 기록</h2>${logList(k.id)}</div>`;
 }
-const logList = k => { const ps = D.points.filter(p => p.kid === k).sort((a, b) => b.at - a.at); return ps.length ? `<ul class="log" id="log">${ps.slice(0, 30).map(p => `<li><span>${esc(p.label)}</span><b class="${p.pts < 0 ? 'neg' : ''}">${p.pts > 0 ? '+' : ''}${int(p.pts)}P</b></li>`).join('')}</ul>` : '<p class="hint l">아직 기록이 없어요.</p>'; };
+const logList = k => { const ps = D.points.filter(p => p.kid === k && !p.cheer).sort((a, b) => b.at - a.at); return ps.length ? `<ul class="log" id="log">${ps.slice(0, 30).map(p => `<li><span>${esc(p.label)}</span><b class="${p.pts < 0 ? 'neg' : ''}">${p.pts > 0 ? '+' : ''}${int(p.pts)}P</b></li>`).join('')}</ul>` : '<p class="hint l">아직 기록이 없어요.</p>'; };
 
 /* ---------- 화면: 부모님 ---------- */
 const inbox = () => [...D.days.values()].filter(d => kidOf(d.kid) && (d.status === 'sent' || (d.status === 'ok' && !d.paid && (d.report || d.date < today())))).sort((a, b) => a.date < b.date ? -1 : 1);
@@ -203,7 +246,7 @@ function pInbox(q) {
 }
 function pKids() {
   return `<div class="hero low"><h1>아이들 현황</h1></div><div class="pad">${D.cfg.kids.map(k => { const d = dayOf(k.id, today()), its = itemsOf(d), gs = D.goals.filter(g => g.kid === k.id), paid = [...D.days.values()].filter(x => x.kid === k.id && x.paid).length; return `<section class="kc" style="--k:${COLORS[k.color]}"><div class="kh">${animal(k.animal)}<div><h2>${esc(k.name)}</h2><p>오늘: ${LABEL[stateOf(d)]}${d?.status === 'ok' ? ` ${its.filter(i => i.done).length}/${its.length}` : ''}</p></div><b class="huge">${balance(k.id)}<small>P</small></b></div>
-    <div class="facts"><span>도장 <b>${paid}개</b></span><span>연속 <b>${streak(k.id)}일</b></span>${btn('bonus', '포인트 주기·빼기', 'soft', k.id)}</div>${calendar(k)}${gs.length ? `<h3>방학 목표</h3>${gs.map(g => goalCard(g)).join('')}` : ''}<details><summary>포인트 기록</summary>${logList(k.id)}</details></section>`; }).join('')}</div>`;
+    <div class="facts"><span>도장 <b>${paid}개</b></span><span>연속 <b>${streak(k.id)}일</b></span></div><div class="three">${btn('cheer', '응원 보내기', 'soft', k.id)}${btn('bonus', '포인트', 'soft', k.id)}${btn('diary', '일기장', 'soft', k.id)}</div>${weekSum(k)}${calendar(k)}${gs.length ? `<h3>방학 목표</h3>${gs.map(g => goalCard(g)).join('')}` : ''}<details><summary>포인트 기록</summary>${logList(k.id)}</details></section>`; }).join('')}</div>`;
 }
 function pSet() {
   const c = D.cfg;
@@ -236,8 +279,16 @@ const SHEETS = {
     const day = dayOf(S.who, S.date), it = itemsOf(day).find(i => i.id === f.id); if (!it) return head('할 일') + '<p>찾을 수 없어요.</p>';
     const can = !canDo(day) && S.date <= today(), lack = needs(it) && !it.photos?.length;
     return head(esc(it.title)) + `<p class="say">${hm(it.start)}부터 ${hm(it.start + it.len)}까지</p>${needs(it) || it.photos?.length ? `<h3>${needs(it) ? '다 한 모습을 찍어 주세요' : '사진'}</h3><div class="phs">${photos(it, can)}${can && (it.photos?.length || 0) < 4 ? `<label class="addph ${f.busy ? 'busy' : ''}">${icon('cam')}<span>${f.busy ? '올리는 중' : '사진 넣기'}</span><input type="file" id="f-file" accept="image/*" multiple ${f.busy ? 'disabled' : ''}></label>` : ''}${!can && !it.photos?.length ? '<p>올린 사진이 없어요.</p>' : ''}</div>` : ''}
-    ${can ? `<label for="f-memo">어땠는지 한마디</label>${inp('memo', f.memo, 'maxlength="60" placeholder="안 써도 괜찮아요"')}<button class="go" data-a="dosave" ${f.busy || lack ? 'disabled' : ''}>${it.done ? '저장하기' : '다 했어요!'}</button>${lack ? '<p class="hint">사진을 한 장 올리면 누를 수 있어요.</p>' : ''}${it.done ? btn('untick', '아직 안 했어요', 'txt wide', it.id) : ''}` : it.memo ? `<p>“${esc(it.memo)}”</p>` : ''}`;
+    ${can ? `<label for="f-memo">어땠는지 한마디</label>${inp('memo', f.memo, 'maxlength="60" placeholder="안 써도 괜찮아요"')}<button class="go" data-a="dosave" ${f.busy || lack ? 'disabled' : ''}>${it.done ? '저장하기' : '다 했어요!'}</button>${lack ? '<p class="hint">사진을 한 장 올리면 누를 수 있어요.</p>' : ''}${!it.done && S.date === today() ? btn('timer', '타이머 켜기', 'txt wide', it.id) : ''}${it.done ? btn('untick', '아직 안 했어요', 'txt wide', it.id) : ''}` : it.memo ? `<p>“${esc(it.memo)}”</p>` : ''}`;
   },
+  timer(f) {
+    const it = itemsOf(dayOf(S.who, today())).find(i => i.id === f.id), run = timerOf(f.id); if (!it) return head('타이머') + '<p>찾을 수 없어요.</p>';
+    if (!run) return head(esc(it.title)) + `<h3>얼마나 집중할까요?</h3>${chips('len', [...new Set([10, 20, 30, 40, 60, it.len])].sort((a, b) => a - b).map(m => [m, dur(m)]), f.len)}${btn('tstart', '시작!', 'go')}<p class="hint">화면을 켜 두면 끝날 때 소리로 알려 줘요.</p>`;
+    const end = run.end <= Date.now();
+    return head(esc(it.title)) + `<div class="ring ${end ? 'end' : ''}"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88"/><circle class="arc" cx="100" cy="100" r="88" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - ringPart()}" transform="rotate(-90 100 100)"/></svg><b class="tmleft">${end ? '끝!' : clockLeft()}</b></div><p class="say ctr">${end ? '시간이 다 됐어요. 잘 집중했어요!' : '지금은 이것만 해요. 할 수 있어요!'}</p>${btn('tdone', '다 했어요!', 'go', it.id)}${btn('tstop', end ? '타이머 끄기' : '그만하기', 'txt wide')}`;
+  },
+  cheer: f => head(`${esc(kidOf(f.kid).name)}에게 응원 보내기`) + `${chips('msg', ['오늘도 화이팅!', '네가 자랑스러워', '조금만 더 힘내자', '사랑해!'].map(x => [x, x]), f.msg)}<label for="f-msg">하고 싶은 말</label>${inp('msg', f.msg, 'maxlength="60"')}<p class="hint l">오늘 하루 동안 아이 계획표 맨 위에 보여요.</p>${btn('csend', '보내기', 'go')}`,
+  diary: f => head(`${esc(kidOf(f.kid).name)}의 일기장`) + `<div class="pages">${diary(kidOf(f.kid))}</div>`,
   finish(f) {
     return head('오늘 하루 어땠어요?') + `<div class="moods">${Object.entries(MOODS).map(([k, v]) => `<button data-a="pick" data-v="mood|${k}" aria-pressed="${f.mood === k}">${mood(k)}${v[0]}</button>`).join('')}</div><label for="f-line">한 줄 일기</label>${inp('line', f.line, 'maxlength="80" placeholder="오늘 가장 기억에 남는 일은?"')}${btn('report', '검사받기', 'go')}`;
   },
@@ -333,7 +384,7 @@ const A = {
     f.lock = false;
     if (ok) { tries = 0; close(true); A._go(); } else { f.v = ''; f.bad = '비밀번호가 달라요.'; if (++tries >= 5) { tries = 0; waitTo = Date.now() + 30000; } drawSheet(); }
   },
-  home() { S.who = null; remember(''); render(); scrollTo(0, 0); },
+  home() { S.who = null; S.wk = 0; S.more = 5; remember(''); render(); scrollTo(0, 0); },
   ktab(t) { S.tab = t; render(); scrollTo(0, 0); }, ptab(t) { S.ptab = t; render(); scrollTo(0, 0); },
   week(n) { S.date = addDays(S.date, +n); render(); }, date(d) { S.date = d; render(); },
   month(n) { const [y, m] = S.month.split('-').map(Number); S.month = ymd(new Date(y, m - 1 + +n, 1)).slice(0, 7); render(); },
@@ -362,14 +413,25 @@ const A = {
   recall: () => editDay(S.who, S.date, d => d?.status === 'sent' ? '' : '부모님이 이미 확인했어요.', d => ({ ...d, status: 'draft' })),
 
   // 실천하기
-  tick(id) { const d = dayOf(S.who, S.date), it = d.items[id], on = !it.done; if (on && needs(it) && !it.photos?.length) return A.item(id); S.pop = on ? id : null; setItem(S.who, S.date, id, { done: on, doneAt: on ? Date.now() : 0 }).then(() => S.pop = null); },
+  tick(id) { const d = dayOf(S.who, S.date), it = d.items[id], on = !it.done; if (on && needs(it) && !it.photos?.length) return A.item(id); S.pop = on ? id : null; const all = on && allBut(d, id); setItem(S.who, S.date, id, { done: on, doneAt: on ? Date.now() : 0 }).then(ok => { S.pop = null; if (ok && on) doneTimer(id); if (ok && all) party('전부 해냈어요!', '이제 하루를 마무리하고 검사받아요.'); }); },
   untick(id) { setItem(S.who, S.date, id, { done: false, doneAt: 0 }); close(true); },
   item(id) { const i = dayOf(S.who, S.date)?.items[id]; if (i) open('do', { id, memo: i.memo || '' }); },
-  async dosave() { const f = F(), it = dayOf(S.who, S.date).items[f.id]; S.pop = it.done ? null : f.id; if (await setItem(S.who, S.date, f.id, { done: true, doneAt: it.doneAt || Date.now(), memo: f.memo.trim() })) close(true); S.pop = null; },
+  async dosave() { const f = F(), d0 = dayOf(S.who, S.date), it = d0.items[f.id], all = !it.done && allBut(d0, f.id); S.pop = it.done ? null : f.id; if (await setItem(S.who, S.date, f.id, { done: true, doneAt: it.doneAt || Date.now(), memo: f.memo.trim() })) { close(true); doneTimer(f.id); if (all) party('전부 해냈어요!', '이제 하루를 마무리하고 검사받아요.'); } S.pop = null; },
   photo(v) { const [p, item] = v.split('|'); open('photo', { p, item }, true); },
   async phdel() { const f = F(); if (await editDay(S.who, S.date, canDo, d => { const i = d.items[f.item]; i.photos = (i.photos || []).filter(x => x !== f.p); if (needs(i) && !i.photos.length) { i.done = false; i.doneAt = 0; } return d; })) { Store.dropPhoto(f.p); close(); } },
   finish() { const r = dayOf(S.who, S.date).report; open('finish', { mood: r?.mood || 'good', line: r?.line || '' }); },
   async report() { const f = F(); if (await editDay(S.who, S.date, canDo, d => ({ ...d, report: { mood: f.mood, line: f.line.trim(), at: Date.now() } }))) { close(true); toast('오늘도 수고했어요! 부모님이 곧 확인할 거예요.'); scrollTo(0, 0); } },
+
+  // 타이머: 끝나는 시각만 기억하므로 앱을 닫았다 열어도 이어짐
+  timer(id) { const i = itemsOf(dayOf(S.who, today())).find(x => x.id === id); if (i) open('timer', { id, len: i.len }); },
+  tstart() { const f = F(); S.timer = { who: S.who, date: today(), id: f.id, len: f.len, end: Date.now() + f.len * 60000 }; keepLocal('vp-timer', S.timer); sound(); awake(); drawSheet(true); },
+  tstop() { S.timer = null; keepLocal('vp-timer', null); close(true); },
+  tdone(id) { S.date = today(); close(true); A.tick(id); },
+  more() { S.more += 5; redraw(); }, wk(v) { S.wk = +v; render(); }, bye: () => $('#party')?.remove(),
+  cheer: k => open('cheer', { kid: k, msg: '' }),
+  // 아이는 자기 포인트 문서만 읽을 수 있어서, 0포인트짜리 문서에 응원을 담음
+  async csend() { const f = F(); if (!f.msg.trim()) return toast('응원의 말을 적어 주세요.'); if (await put('points/cheer_' + f.kid, { kid: f.kid, pts: 0, cheer: true, label: f.msg.trim(), at: Date.now() })) { close(true); toast('응원을 보냈어요!'); } },
+  diary(k) { S.more = 5; open('diary', { kid: k }); },
 
   // 목표
   gnew: () => open('goal', { title: '', target: 10, unit: '권' }),
@@ -422,9 +484,59 @@ const A = {
   async psave() { const f = F(); if (!pinOk(f.p1) || f.p1 !== f.p2) return toast('숫자 4자리를 똑같이 두 번 적어 주세요.'); if (Store.accounts) { try { await Store.changePin(f.p1); } catch (e) { return toast(e.say || '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'); } }
     const p = Store.accounts ? null : await newPin(f.p1); if (Store.accounts || await setCfg(c => c.pin = p)) { close(true); toast('비밀번호를 바꿨어요.'); } }
 };
+const allBut = (d, id) => { const its = itemsOf(d); return its.length > 1 && its.every(i => i.id === id || i.done); };
+const ringPart = () => Math.max(0, Math.min(100, (S.timer.end - Date.now()) / (S.timer.len * 600)));
+function doneTimer(id) { if (S.timer?.id === id) { S.timer = null; keepLocal('vp-timer', null); } }
+let ac, lock;
+function sound(play) { // 소리는 버튼을 누른 순간 준비해야 나중에 날 수 있음
+  try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); if (play) [523, 659, 784, 1047].forEach((hz, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .22; o.frequency.value = hz; g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.3, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .4); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .45); }); } catch (e) { /* 소리 없이 진행 */ }
+}
+async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { /* 화면이 꺼져도 시간은 맞음 */ } }
+setInterval(() => {
+  const t = S.timer; if (!t) { if (lock) { lock.release().catch(() => {}); lock = null; } return; }
+  if (t.date !== today()) { S.timer = null; keepLocal('vp-timer', null); return; }
+  if (t.who !== S.who || document.hidden) return;
+  if (t.end <= Date.now()) {
+    if (t.rung) return; t.rung = true; keepLocal('vp-timer', t); sound(true); navigator.vibrate?.([200, 100, 200]);
+    if (lock) { lock.release().catch(() => {}); lock = null; }
+    if (!S.sheet) open('timer', { id: t.id, len: t.len }); else if (S.sheet.kind === 'timer') drawSheet(); else toast('타이머가 끝났어요!');
+    return;
+  }
+  document.querySelectorAll('.tmleft').forEach(e => e.textContent = clockLeft());
+  const a = $('.arc'); if (a) a.style.strokeDashoffset = 100 - ringPart();
+}, 1000);
+// 축하 화면: 춤추는 공주와 색종이
+function party(t, sub) {
+  const k = kidOf(S.who); if (!k) return; $('#party')?.remove();
+  const p = document.createElement('div'); p.id = 'party'; p.dataset.a = 'bye'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', t);
+  p.innerHTML = Array.from({ length: 28 }, (_, i) => `<i class="cf" style="left:${(i * 37) % 100}%;background:${['#d3412a', '#1763c6', '#c2255c', '#2b9a4b', '#fff'][i % 5]};animation-delay:${-(i * 7 % 30) / 10}s"></i>`).join('') + `<h1>${esc(t)}</h1>${figure(k)}<p>${esc(sub)}</p>${btn('bye', '좋아요!', 'go')}`;
+  document.body.append(p); p.querySelector('.go').focus();
+}
+// 새 도장을 받으면 아이 화면에서 한 번만 축하
+function newStamp() {
+  if (!S.who || S.who === 'parent' || S.sheet || !ready.days || $('#party')) return;
+  const key = 'vp-stamp-' + S.who, seen = readLocal(key), ds = [...D.days.values()].filter(d => d.kid === S.who && d.paid).sort((a, b) => b.paid.at - a.paid.at), at = ds[0]?.paid.at || 0;
+  if (seen == null) return keepLocal(key, at);
+  if (at <= seen) return; keepLocal(key, at);
+  const neu = ds.filter(d => d.paid.at > seen), pts = neu.reduce((s, d) => s + int(d.paid.pts), 0);
+  party('도장을 받았어요!', `${neu.length > 1 ? `도장 ${neu.length}개, ` : ''}${pts}포인트가 쌓였어요.${ds[0].paid.msg ? ` “${ds[0].paid.msg}”` : ''}`);
+}
 const setItem = (k, date, id, data) => editDay(k, date, d => canDo(d) || (d.items[id] ? '' : '할 일을 찾을 수 없어요.'), d => { Object.assign(d.items[id], data); return d; });
 const setCfg = fn => queue('config/main', async () => { const r = Store.db.doc('config/main'), s = await r.get(); if (!s.exists) stop('설정을 불러오지 못했어요.'); const c = clone(s.data()); fn(c); await r.set(c); });
 function drop(col, list, id) { const { id: _, ...data } = list.find(x => x.id === id), p = `${col}/${id}`; del(p).then(ok => ok && toast('삭제했어요.', () => put(p, clone(data)))); }
+const keepLocal = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 기억 못 해도 괜찮음 */ } };
+const readLocal = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+// 앱을 켜 둔 채 날이 바뀌면 오늘로 넘김
+function newDay() { const t = today(); if (S.day === t) return; if (S.date === S.day) { S.date = t; S.month = t.slice(0, 7); } S.day = t; }
+// 새 버전이 올라왔으면 다시 열기. 쓰는 중이거나 부모님 화면일 때는 미룸
+async function checkNew() {
+  if (S.sheet || S.setup || S.who === 'parent') return;
+  try {
+    const v = /app\.js\?v=\d+/, now = v.exec($('script[src^="app.js"]').src)?.[0], neu = v.exec(await (await fetch('./', { cache: 'no-store' })).text())?.[0];
+    if (!now || !neu || now === neu || sessionStorage.getItem('vp-new') === neu || S.sheet || S.who === 'parent') return;
+    sessionStorage.setItem('vp-new', neu); location.reload();
+  } catch (e) { /* 다음에 다시 확인 */ }
+}
 const remember = v => { try { localStorage.setItem('vp-who', v); } catch (e) { /* 기억 못 해도 괜찮음 */ } };
 
 /* ---------- 이벤트 ---------- */
@@ -443,8 +555,8 @@ $('#sheet').addEventListener('cancel', e => { e.preventDefault(); close(); });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') close(true); });
 $('#sheet').addEventListener('keydown', e => { if (S.sheet?.kind === 'pin' && (/^\d$/.test(e.key) || e.key === 'Backspace')) { e.preventDefault(); A.key(e.key === 'Backspace' ? 'back' : e.key); } });
 let hidAt = 0; // 부모님 화면은 2분 이상 자리를 비우면 자동으로 잠김
-document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else { if (S.who === 'parent' && Date.now() - hidAt > 120000) { S.who = null; close(true); } render(); } });
-setInterval(() => { if (!document.hidden && !S.sheet) render(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else { if (S.who === 'parent' && Date.now() - hidAt > 120000) { S.who = null; close(true); } newDay(); render(); checkNew(); } });
+setInterval(() => { if (!document.hidden && !S.sheet) { newDay(); render(); } }, 60000);
 
 /* ---------- 그리기 ---------- */
 function redraw() { S.sheet ? drawSheet() : render(); }
@@ -459,10 +571,11 @@ function render() {
   app.innerHTML = !D.cfg ? Store.accounts && Store.role !== 'parent' ? `<div class="center">${animal('bear')}<h1>부모님이 준비하고 있어요</h1><p>준비가 끝나면 여기에 계획표가 나타나요.</p>${btn('home', '처음으로', 'soft')}</div>` : vSetup() : S.who === 'parent' ? vParent() : S.who ? vKid() : vWho();
   app.querySelectorAll('details').forEach((d, i) => d.open = !!open[i]);
   if (inApp && !S.sheet) refocus(k);
+  newStamp();
 }
 let raf; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); };
 
-let connect; const offs = [];
+let connect, turn = 0; const offs = [];
 async function start(saved) {
   try { const w = localStorage.getItem('vp-who'); if (w) S.who = w; } catch (e) { /* 무시 */ }
   if (saved?.S) Object.assign(S, saved.S);
@@ -470,6 +583,7 @@ async function start(saved) {
   let slow = setTimeout(() => { S.late = true; render(); }, 10000);
   const opened = await Store.open();
   if (!opened) { clearTimeout(slow); S.dead = true; return render(); }
+  Object.assign(Store.names, readLocal('vp-names')); S.timer = readLocal('vp-timer');
   connect = () => listen(saved, slow);
   S.booted = true;
   if (Store.accounts && !Store.role) { clearTimeout(slow); return render(); }
@@ -478,11 +592,13 @@ async function start(saved) {
 function listen(saved, slow) {
   offs.splice(0).forEach(f => f());
   Object.assign(D, { cfg: null, days: new Map(), points: [], rewards: [], requests: [], goals: [], fixed: [] }); ready = { cfg: false, days: false };
-  const bad = () => { clearTimeout(slow); if (!ready.cfg) { S.dead = true; render(); } else toast('연결이 끊겼어요. 앱을 다시 열어 주세요.'); };
+  const mine = ++turn; // 다른 사람으로 바뀌며 끊긴 옛 연결은 알리지 않음
+  const bad = () => setTimeout(() => { if (mine !== turn) return; clearTimeout(slow); if (!ready.cfg) { S.dead = true; render(); } else toast('연결이 끊겼어요. 앱을 다시 열어 주세요.'); }, 2000);
   const sub = (name, key, fn) => offs.push(Store.db.collection(name).onSnapshot(s => { fn ? fn(s) : D[key] = s.docs.map(d => ({ ...d.data(), id: d.id })); later(); }, bad));
   offs.push(Store.db.doc('config/main').onSnapshot(s => {
     if (!s.exists && s.metadata.fromCache) return;
     const was = D.cfg; D.cfg = s.exists ? s.data() : null; ready.cfg = true; clearTimeout(slow);
+    if (D.cfg) { Store.names = Object.fromEntries(D.cfg.kids.map(k => [k.id, k.name])); keepLocal('vp-names', Store.names); }
     if (was || D.cfg || !S.setup) later();
     if (D.cfg && saved?.sheet) { S.sheet = saved.sheet; saved = null; drawSheet(true); }
   }, bad));

@@ -67,7 +67,7 @@ button:disabled{cursor:default}:focus-visible{outline:3px solid var(--sun);outli
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px;text-align:center}.cal span{font-size:13px;color:var(--mut)}.cal button{aspect-ratio:1;border-radius:50%;font-size:16px}
 .cal .now{box-shadow:inset 0 0 0 2px var(--ink)}.cal .s-ok,.cal .s-draft,.cal .s-sent,.cal .s-back{background:var(--line)}.cal .s-done{background:var(--sun);color:#1d1a26}.cal .s-paid{background:#fff;color:#d92b2b;box-shadow:inset 0 0 0 3px #d92b2b;transform:rotate(-8deg)}.cal .s-paid b{font-weight:400}
 /* 아래 메뉴 */
-nav{position:fixed;inset:auto 0 0;margin:auto;max-width:600px;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:2}
+nav{position:fixed;inset:auto 0 0;margin:auto;max-width:600px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:2}
 nav button{display:grid;justify-items:center;gap:2px;padding:10px 0;font-size:15px;color:var(--mut);position:relative}nav [aria-current]{color:var(--kt)}nav [aria-current] .ic{stroke-width:3}
 .n{background:var(--sun);color:#1d1a26;border-radius:99px;min-width:24px;padding:0 7px;font:400 15px/24px Jua,sans-serif;display:inline-block}nav .n{position:absolute;top:5px;left:calc(50% + 10px)}
 /* 처음 화면 */
@@ -128,3 +128,16 @@ claude-share{--claude-height:52px;--claude-radius:14px}
 @keyframes note{0%{transform:translateY(20px);opacity:0}25%,65%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 .k1 .armR{animation-name:wand!important}@keyframes wand{from{transform:rotate(-14deg)}to{transform:rotate(30deg)}}
 @media (prefers-reduced-motion:reduce){.figure g,.figure path[class],.shade{animation:none!important}.note1{opacity:0}}
+/* 지금 할 일, 타이머 */
+.now1{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:20px;padding:14px;margin:12px 0}.now1 .soft{background:var(--k);color:#fff;white-space:nowrap}
+.ring{position:relative;width:min(70vw,260px);margin:20px auto 0}.ring svg{display:block;width:100%}.ring circle{fill:none;stroke:var(--card);stroke-width:16}.ring .arc{stroke:var(--k);stroke-linecap:round;transition:stroke-dashoffset 1s linear}.ring b{position:absolute;inset:0;display:grid;place-items:center;font:400 54px Jua,sans-serif;letter-spacing:-.04em}.ring.end{animation:pop .45s}.ctr{text-align:center}
+.cheer .ic,.reply .ic{fill:#d3412a;stroke:#d3412a}.cheer .ic{width:40px;height:40px}.reply .ic{width:16px;height:16px;vertical-align:-3px}
+/* 일기장과 뱃지 */
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px;text-align:center}.badges i{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;margin:0 auto 6px;border:3px dashed var(--line);color:var(--mut)}.badges .on i{background:var(--c);border:3px solid var(--sun);color:#fff}.badges b{display:block;font:400 15px/1.2 Jua,sans-serif}.badges span{font-size:13px;color:var(--mut)}
+.page{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px}.page .gh{justify-content:flex-start;align-items:center;margin:0}.page .gh span{display:block;font-size:14px;color:var(--mut)}.page .face{width:44px;height:44px}.page .line{font-size:18px;margin-top:10px}.page .phs{margin-top:10px}.page .memo,.page .reply{font-size:15px;margin-top:8px}.pages{margin-top:14px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.three .soft{min-height:48px;padding:6px;font-size:16px}
+.weeks{margin-top:20px}.weeks p{margin:10px 0}.mrow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center;font-size:13px;color:var(--mut)}.mrow .face,.mrow i{display:block;width:34px;height:34px;margin:4px auto 0}.mrow i{border:2px dashed var(--line);border-radius:50%}
+/* 축하 */
+#party{position:fixed;inset:0;z-index:8;background:var(--sun);color:#1d1a26;display:grid;justify-items:center;align-content:center;gap:14px;padding:24px;text-align:center;overflow:hidden;--k:#1d1a26}#party h1{font-size:42px}#party .figure{width:min(52vw,34vh)}#party p{font-size:19px}#party .go{max-width:300px;margin:6px 0 0;position:relative}
+.cf{position:absolute;z-index:-1;top:-20px;width:11px;height:16px;border-radius:3px;animation:fall 3s linear infinite}@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.cf{display:none}}
