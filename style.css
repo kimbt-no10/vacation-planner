@@ -107,3 +107,24 @@ dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:600px;max-heig
 claude-share{--claude-height:52px;--claude-radius:14px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .who .kakao{font-size:15px}.gate{justify-content:center}.gate .go{--k:#1d1a26}
+/* 춤: 한 박자 0.6초. 채운 그림 조각만 움직여서 가벼움 */
+.figure{--b:.6s}.figure g,.figure path[class],.shade{animation:0s ease-in-out infinite alternate}
+.hop{animation-name:hop!important;animation-duration:calc(var(--b)/2)!important}.shade{animation-name:shade;animation-duration:calc(var(--b)/2);transform-origin:100px 335px}
+.sway{animation-name:sway!important;animation-duration:var(--b)!important;transform-origin:100px 325px}
+.head{animation-name:nod!important;animation-duration:var(--b)!important;transform-origin:100px 205px}
+.skirt{animation-name:swish!important;animation-duration:var(--b)!important;transform-origin:100px 252px}
+.armL{animation-name:armL!important;animation-duration:var(--b)!important;transform-origin:64px 234px}
+.armR{animation-name:armR!important;animation-duration:var(--b)!important;transform-origin:136px 234px}
+.footL{animation-name:step!important;animation-duration:var(--b)!important}.footR{animation-name:step!important;animation-duration:var(--b)!important;animation-direction:alternate-reverse!important}
+.note1{animation:note 2.4s linear infinite!important;opacity:0}.note1.b{animation-delay:1.2s!important}
+.k2 g:not(.note1):not(.hop),.k2 .hop{animation-delay:-.6s}
+@keyframes hop{to{transform:translateY(-7px)}}@keyframes shade{to{transform:scaleX(.86)}}
+@keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+@keyframes nod{from{transform:rotate(5deg)}to{transform:rotate(-5deg)}}
+@keyframes swish{from{transform:skewX(9deg)}to{transform:skewX(-9deg)}}
+@keyframes armL{from{transform:rotate(5deg)}to{transform:rotate(85deg)}}
+@keyframes armR{from{transform:rotate(-55deg)}to{transform:rotate(8deg)}}
+@keyframes step{to{transform:translateY(-5px)}}
+@keyframes note{0%{transform:translateY(20px);opacity:0}25%,65%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
+.k1 .armR{animation-name:wand!important}@keyframes wand{from{transform:rotate(-14deg)}to{transform:rotate(30deg)}}
+@media (prefers-reduced-motion:reduce){.figure g,.figure path[class],.shade{animation:none!important}.note1{opacity:0}}
