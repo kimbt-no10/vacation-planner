@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // role은 설치할 때 서버가 계정에 새겨 둔 값이라 아이가 바꿀 수 없음
+    function role() { return request.auth != null && 'role' in request.auth.token ? request.auth.token.role : ''; }
+    function parent() { return role() == 'parent'; }
+    function member() { return role() in ['parent', 'k1', 'k2']; }
+    function kidDoc(d) { return role() in ['k1', 'k2'] && d.kid == role(); }
+    function old() { return resource.data; }
+    function new() { return request.resource.data; }
+
+    match /config/{id}   { allow read: if member(); allow write: if parent(); }
+    match /rewards/{id}  { allow read: if member(); allow write: if parent(); }
+    // 이름을 알아야만 열리는 문서(링크 열쇠의 해시). 목록 보기는 금지
+    match /welcome/{id}  { allow get: if true; allow list: if false; }
+    match /points/{id}   { allow read: if parent() || kidDoc(old()); allow write: if parent(); }
+    match /fixed/{id}    { allow read: if parent() || kidDoc(old()); allow write: if parent(); }
+
+    // 계획: 아이는 승인 전에만 쓸 수 있고, 스스로 승인하거나 도장을 찍을 수 없음
+    match /days/{id} {
+      allow read: if parent() || (resource == null && id.matches(role() + '_.*')) || kidDoc(old());
+      allow write: if parent();
+      allow create: if kidDoc(new()) && id == new().kid + '_' + new().date && new().status in ['draft', 'sent'] && !('paid' in new());
+      allow update: if kidDoc(old()) && kidDoc(new()) && new().date == old().date && !('paid' in old()) && !('paid' in new())
+        && ((old().status in ['draft', 'back'] && new().status in [old().status, 'draft', 'sent']) || (old().status == 'sent' && new().status == 'draft'));
+    }
+    // 실천 기록: 승인된 날, 도장 받기 전에만
+    match /prog/{id} {
+      function open() { let d = get(/databases/$(db)/documents/days/$(id)).data; return d.kid == role() && d.status == 'ok' && !('paid' in d); }
+      allow read: if parent() || (resource == null && id.matches(role() + '_.*')) || kidDoc(old());
+      allow write: if parent();
+      allow create, update: if kidDoc(new()) && open();
+    }
+    match /goals/{id} {
+      allow read: if parent() || resource == null || kidDoc(old());
+      allow write: if parent();
+      allow create: if kidDoc(new());
+      allow update: if kidDoc(old()) && kidDoc(new());
+      allow delete: if kidDoc(old());
+    }
+    match /requests/{id} {
+      allow read: if parent() || resource == null || kidDoc(old());
+      allow write: if parent();
+      allow create: if kidDoc(new()) && new().status == 'wait' && new().cost is int && new().cost > 0;
+      allow delete: if kidDoc(old()) && old().status == 'wait';
+    }
+    match /photos/{id} {
+      allow read: if parent() || kidDoc(old());
+      allow delete: if parent() || kidDoc(old());
+      allow create: if (kidDoc(new()) || parent()) && new().data is string && new().data.size() < 700000;
+    }
+    // private(링크 열쇠)를 비롯한 나머지는 모두 차단
+  }
+}
