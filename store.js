@@ -3,7 +3,7 @@
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==';
 const Store = {
   accounts: true, local: false, db: null, role: null, names: { k1: '첫째', k2: '둘째' }, hasLink: false, inKakao: /KAKAOTALK/i.test(navigator.userAgent),
-  _pics: new Map(),
+  _pics: new Map(), _faces: {},
 
   async open() {
     const m = /^#home\.([A-Za-z0-9]{20,})$/.exec(location.hash);
@@ -20,13 +20,13 @@ const Store = {
     if (window.EMULATOR) { this.auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); this.fs.useEmulator('127.0.0.1', 8080); }
     this.db = this._db();
     if (!this.link) return true;
-    // 첫 화면 이름: 문서 이름이 링크 열쇠에서 나오므로 링크를 가진 사람만 찾을 수 있음
+    // 첫 화면 얼굴: 문서 이름이 링크 열쇠에서 나오므로 링크를 가진 사람만 찾을 수 있음
     try {
       const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(this.link.key));
       const w = (await this.fs.doc('welcome/' + [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('')).get()).data();
-      if (w) { this.names = { k1: w.k1, k2: w.k2 }; }
+      if (w) { this.names = { k1: w.k1, k2: w.k2 }; this._faces = { k1: w.f1, k2: w.f2 }; }
       else { this.hasLink = false; return true; } // 예전 링크
-    } catch (e) { /* 이름 없이도 들어갈 수 있음 */ }
+    } catch (e) { /* 얼굴 없이도 들어갈 수 있음 */ }
     const u = await new Promise(ok => { const off = this.auth.onAuthStateChanged(x => { off(); ok(x); }); });
     // 아이 폰은 한 번 로그인하면 유지. 부모님은 열 때마다 비밀번호 확인.
     if (u) { try { await this._enter(u, u.email.split('@')[0]); } catch (e) { /* 비밀번호를 다시 받음 */ } if (this.role === 'parent') { this.role = null; await this.auth.signOut(); } }
@@ -61,6 +61,7 @@ const Store = {
     const jobs = [...sets.map(d => b => b.set(this.fs.doc(`days/${d.kid}_${d.date}`), d)), ...dels.map(id => b => b.delete(this.fs.doc('days/' + id)))];
     for (let i = 0; i < jobs.length; i += 400) { const b = this.fs.batch(); jobs.slice(i, i + 400).forEach(j => j(b)); await b.commit(); }
   },
+  face(id) { return this._faces[id] || BLANK; },
 
   // 사진: 무료 저장소(Firestore)에 작게 줄여 한 장당 문서 하나로 저장
   async savePhoto(file) {
