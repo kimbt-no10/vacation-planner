@@ -140,7 +140,7 @@ function vKid() {
 }
 function weekStrip(k) {
   const d = toDate(S.date), mon = addDays(S.date, -((d.getDay() + 6) % 7));
-  return `<div class="week">${btn('week', icon('left'), 'arr', -7)}${[0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(mon, i); return `<button data-a="date" data-v="${x}" class="s-${stateOf(dayOf(k.id, x))} ${x === today() ? 'now' : ''}" aria-pressed="${x === S.date}" aria-label="${dayName(x)}, ${LABEL[stateOf(dayOf(k.id, x))]}"><span>${DOW[(i + 1) % 7]}</span><b>${toDate(x).getDate()}</b><i></i></button>`; }).join('')}${btn('week', icon('right'), 'arr', 7)}</div>`;
+  return `<div class="week">${btn('week', icon('left'), 'arr', -7).replace('<button', '<button aria-label="이전 주"')}${[0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(mon, i); return `<button data-a="date" data-v="${x}" class="s-${stateOf(dayOf(k.id, x))} ${x === today() ? 'now' : ''}" aria-pressed="${x === S.date}" aria-label="${dayName(x)}, ${LABEL[stateOf(dayOf(k.id, x))]}"><span>${DOW[(i + 1) % 7]}</span><b>${toDate(x).getDate()}</b><i></i></button>`; }).join('')}${btn('week', icon('right'), 'arr', 7).replace('<button', '<button aria-label="다음 주"')}</div>`;
 }
 function vDay(k) {
   const day = dayOf(k.id, S.date), its = itemsOf(day), st = stateOf(day), isT = S.date === today(), ps = planSt(k.id), c = D.cfg;
@@ -243,7 +243,7 @@ function vGoals(k) {
 }
 function calendar(k) {
   const [y, m] = S.month.split('-').map(Number), first = new Date(y, m - 1, 1), n = new Date(y, m, 0).getDate(), off = (first.getDay() + 6) % 7;
-  return `<div class="calh">${btn('month', icon('left'), 'ico', -1)}<h2>${m}월 도장판</h2>${btn('month', icon('right'), 'ico', 1)}</div><div class="cal">${['월', '화', '수', '목', '금', '토', '일'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(off)}${Array.from({ length: n }, (_, i) => { const d = `${S.month}-${pad(i + 1)}`, day = dayOf(k.id, d), st = stateOf(day); return `<button data-a="cal" data-v="${k.id}|${d}" class="${st === 'ok' && d > today() ? '' : 's-' + st} ${d === today() ? 'now' : ''}" aria-label="${dayName(d)}, ${LABEL[st]}${st === 'paid' ? ` ${int(day.paid.pts)}P` : ''}">${st === 'paid' ? '<b>참!</b>' : st === 'rest' ? '쉼' : i + 1}</button>`; }).join('')}</div>`;
+  return `<div class="calh">${btn('month', icon('left'), 'ico', -1).replace('<button', '<button aria-label="이전 달"')}<h2>${m}월 도장판</h2>${btn('month', icon('right'), 'ico', 1).replace('<button', '<button aria-label="다음 달"')}</div><div class="cal">${['월', '화', '수', '목', '금', '토', '일'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(off)}${Array.from({ length: n }, (_, i) => { const d = `${S.month}-${pad(i + 1)}`, day = dayOf(k.id, d), st = stateOf(day); return `<button data-a="cal" data-v="${k.id}|${d}" class="${st === 'ok' && d > today() ? '' : 's-' + st} ${d === today() ? 'now' : ''}" aria-label="${dayName(d)}, ${LABEL[st]}${st === 'paid' ? ` ${int(day.paid.pts)}P` : ''}">${st === 'paid' ? '<b>참!</b>' : st === 'rest' ? '쉼' : i + 1}</button>`; }).join('')}</div>`;
 }
 function vPoints(k) {
   const bal = balance(k.id), hold = waiting(k.id), have = bal - hold, st = streak(k.id);
@@ -410,6 +410,9 @@ const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; 
 const hhmm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 
 /* ---------- 버튼 동작 ---------- */
+// 인터넷이 끊기면 알림 띠를 보여 줌(저장은 다시 연결될 때 이어지므로 앱을 닫으면 안 됨)
+const net = () => document.body.classList.toggle('off', !navigator.onLine);
+addEventListener('online', net); addEventListener('offline', net); net();
 let tries = 0, waitTo = 0;
 const F = () => S.sheet ? S.sheet.f : S.setup;
 const A = {
