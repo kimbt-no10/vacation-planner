@@ -68,8 +68,8 @@ function clock(items, kid, o = {}) {
   return s;
 }
 
-// 첫 화면 인물: 얼굴은 사진(face1·face2.webp), 몸은 그림. 아이 순서(k1, k2)와 짝을 이룸
-const SKIN = { k1: '#efc7ad', k2: '#efc09a' }, SHADE = { k1: '#d6a488', k2: '#d39d76' };
+// 첫 화면 인물: 얼굴과 몸 모두 그림. 아이 순서(k1, k2)와 짝을 이룸
+const SKIN = { k1: '#fbdcc6', k2: '#fbdabd' }, SHADE = { k1: '#eab79c', k2: '#eab48d' };
 const limb = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const neck = k => `<path d="M83 186h34v22q0 12 12 14v8H71v-8q12-2 12-14z" fill="${SKIN[k]}"/><path d="M83 186h34v16q-17 13-34 0z" fill="${SHADE[k]}"/>`;
 const gem = (x, y, c, r = 4) => `<path d="M${x} ${y - r}l${r} ${r}-${r} ${r}-${r}-${r}z" fill="${c}"/>`;
@@ -84,26 +84,47 @@ const bodice = (c, d) => `<path d="M76 217q24 19 48 0l7 6-11 32q-20 8-40 0L69 22
 const shoes = c => `<path class="footL" d="M72 334q2-12 14-12 9 0 9 12z" fill="${c}"/><path class="footR" d="M105 334q0-12 9-12 12 0 14 12z" fill="${c}"/>`;
 const puff = (x, c, l) => `<circle cx="${x}" cy="229" r="14" fill="${c}"/><path d="M${x - 8} 224q4-6 10-5" fill="none" stroke="${l}" stroke-width="4" stroke-linecap="round"/>`;
 const bow = (x, y, c) => `<path d="M${x} ${y}l-12-7v14zM${x} ${y}l12-7v14z" fill="${c}"/><circle cx="${x}" cy="${y}" r="4" fill="#ffd43b"/>`;
+// 캐릭터 얼굴. 눈은 style.css의 blink로 깜빡임
+const eye = (x, iris) => `<ellipse cx="${x}" cy="134" rx="11.5" ry="14.5" fill="#2b1d1a"/><ellipse cx="${x}" cy="139" rx="8" ry="8" fill="${iris}"/><circle cx="${x + 4}" cy="128" r="4.6" fill="#fff"/><circle cx="${x - 4}" cy="140" r="2.2" fill="#fff"/>`;
+const lash = (x, d) => `<path d="M${x - 13 * d} 124q${11 * d}-12 ${25 * d}-1" fill="none" stroke="#2b1d1a" stroke-width="4" stroke-linecap="round"/>`;
+const blush = c => `<ellipse cx="53" cy="157" rx="11" ry="7" fill="${c}"/><ellipse cx="147" cy="157" rx="11" ry="7" fill="${c}"/>`;
+const HAIR = '#2a2024', SHINE = '#5a464b';
+const FACE = {
+  // 가운데 가르마를 탄 긴 생머리
+  k1: `<path d="M100 60C140 60 160 92 160 128c0 38-26 66-60 66s-60-28-60-66c0-36 20-68 60-68z" fill="#fbdcc6"/>
+    ${blush('#f7a8a3')}<g class="eyes">${eye(75, '#7a4a35')}${eye(125, '#7a4a35')}${lash(75, -1)}${lash(125, 1)}</g>
+    <path d="M65 108q9-6 19-3M135 108q-9-6-19-3" fill="none" stroke="#4a373a" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M97 151q3 2 6 0" fill="none" stroke="#dd9f86" stroke-width="3" stroke-linecap="round"/><path d="M87 165q13 13 26 0" fill="none" stroke="#b8433f" stroke-width="4" stroke-linecap="round"/>
+    <path d="M101 24C52 20 24 58 24 112c0 38 3 66 7 88 8 6 17 5 23 0-9-32-13-62-6-88C70 104 92 84 101 56c9 28 31 48 51 56 7 26 3 56-6 88 6 5 15 6 23 0 4-22 7-50 7-88C176 58 150 20 101 24z" fill="${HAIR}"/>
+    <path d="M44 88c5-19 17-33 34-40M156 88c-4-15-11-26-22-34" fill="none" stroke="${SHINE}" stroke-width="6" stroke-linecap="round"/>`,
+  // 뒤로 깔끔하게 묶은 머리와 드러난 귀
+  k2: `<circle cx="37" cy="134" r="15" fill="#f8d3b4"/><circle cx="163" cy="134" r="15" fill="#f8d3b4"/><path d="M33 128q9 4 5 13M167 128q-9 4-5 13" fill="none" stroke="#dfa27f" stroke-width="3" stroke-linecap="round"/>
+    <path d="M100 46C144 46 161 88 161 130c0 38-27 64-61 64s-61-26-61-64C39 88 56 46 100 46z" fill="#fbdabd"/>
+    ${blush('#f9a58f')}<g class="eyes">${eye(75, '#6b3f2a')}${eye(125, '#6b3f2a')}${lash(75, -1)}${lash(125, 1)}</g>
+    <path d="M64 109q10-7 20-2M136 109q-10-7-20-2" fill="none" stroke="#4a373a" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M97 151q3 2 6 0" fill="none" stroke="#dd9a78" stroke-width="3" stroke-linecap="round"/><path d="M84 162h32q-2 19-16 19t-16-19z" fill="#a8322f" stroke="#a8322f" stroke-width="3" stroke-linejoin="round"/><path d="M91 175q9-7 18 0-4 5-9 5t-9-5z" fill="#ff8f8a"/>
+    <path d="M100 24C54 24 32 62 35 124c6-2 9-8 10-16 6-24 26-40 55-42 29 2 49 18 55 42 1 8 4 14 10 16 3-62-19-100-65-100z" fill="${HAIR}"/>
+    <path d="M56 76c8-15 19-24 34-28M144 76c-5-10-11-17-20-22" fill="none" stroke="${SHINE}" stroke-width="6" stroke-linecap="round"/>`
+};
 const FIGS = {
   // 분홍 드레스와 별 요술봉
-  k1: { hair: '<path d="M54 165h92l2 58H52z" fill="#1f1b1e"/>', shoes: shoes('#b93a6e'), neck: neck('k1'), bodice: bodice('#e0568b', '#b93a6e') + bow(100, 254, '#fff'),
+  k1: { hair: `<path d="M30 110C24 160 26 206 34 236q12 9 26 4h80q14 5 26-4c8-30 10-76 4-126z" fill="${HAIR}"/><path d="M46 200q0 18 4 32M154 200q0 18-4 32" stroke="${SHINE}" stroke-width="4" stroke-linecap="round" fill="none"/>`, shoes: shoes('#b93a6e'), neck: neck('k1'), bodice: bodice('#e0568b', '#b93a6e') + bow(100, 254, '#fff'),
     skirt: skirt('#e0568b', '#b93a6e', '#ffd9e6') + gem(100, 278, '#e0568b') + gem(92, 300, '#e0568b') + gem(110, 304, '#e0568b'),
     armL: limb('M64 236L46 262', SKIN.k1, 12),
     armR: limb('M136 236L160 250', SKIN.k1, 12) + '<path d="M156 270L170 226" stroke="#c98a00" stroke-width="5" stroke-linecap="round"/><path transform="translate(173 214)" d="M0-17l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#fff" stroke="#c98a00" stroke-width="2.5" stroke-linejoin="round"/><circle cx="161" cy="252" r="7" fill="' + SKIN.k1 + '"/>',
-    puffs: puff(64, '#e0568b', '#ffc2d8') + puff(136, '#e0568b', '#ffc2d8'), tiara: tiara(18, '#e0568b') },
+    puffs: puff(64, '#e0568b', '#ffc2d8') + puff(136, '#e0568b', '#ffc2d8'), tiara: tiara(25, '#e0568b') },
   // 하늘색 드레스
-  k2: { hair: '', shoes: shoes('#2369b8'), neck: neck('k2'), bodice: bodice('#3d8fe0', '#2369b8') + bow(100, 254, '#ffd9e6'),
+  k2: { hair: `<path d="M140 70C184 58 204 96 192 140c-5 20-14 30-24 34 5-22 2-46-10-62z" fill="${HAIR}"/><path d="M176 92c9 12 11 28 6 44" stroke="${SHINE}" stroke-width="5" stroke-linecap="round" fill="none"/><g transform="translate(168 82) rotate(38)"><path d="M0 0C-8-16-26-18-27-9c-1 6-1 12 0 18 1 9 19 7 27-9zM0 0C8-16 26-18 27-9c1 6 1 12 0 18-1 9-19 7-27-9z" fill="#3d8fe0"/><path d="M-8 0q-7-3-13-3M8 0q7-3 13-3" stroke="#2369b8" stroke-width="3" stroke-linecap="round" fill="none"/><rect x="-6" y="-7" width="12" height="14" rx="5" fill="#ffd43b"/></g>`, shoes: shoes('#2369b8'), neck: neck('k2'), bodice: bodice('#3d8fe0', '#2369b8') + bow(100, 254, '#ffd9e6'),
     skirt: skirt('#3d8fe0', '#2369b8', '#dceeff') + '<g fill="#fff" stroke="#3d8fe0" stroke-width="1.5"><circle cx="100" cy="278" r="4"/><circle cx="90" cy="300" r="4"/><circle cx="111" cy="304" r="4"/></g>',
     armL: limb('M64 236L44 258', SKIN.k2, 12), armR: limb('M136 236L156 258', SKIN.k2, 12),
-    puffs: puff(64, '#3d8fe0', '#cfe6ff') + puff(136, '#3d8fe0', '#cfe6ff'), tiara: tiara(18, '#3d8fe0') }
+    puffs: puff(64, '#3d8fe0', '#cfe6ff') + puff(136, '#3d8fe0', '#cfe6ff'), tiara: tiara(25, '#3d8fe0') }
 };
 const note = (cls, x, y, c) => `<g class="note1 ${cls}"><path transform="translate(${x} ${y})" d="M0 0V-20l12-4V-4" fill="none" stroke="${c}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="${x - 4}" cy="${y}" r="5" fill="${c}"/><circle cx="${x + 8}" cy="${y - 4}" r="5" fill="${c}"/></g>`;
 // 첫 화면에서 춤추는 공주. 움직임은 style.css의 '춤' 부분
 const figure = k => {
   const f = FIGS[k.id]; if (!f) return animal(k.animal);
-  const src = esc(Store.face ? Store.face(k.id) : `face${k.id === 'k1' ? 1 : 2}.webp`);
   return `<svg class="figure ${k.id}" viewBox="0 0 200 340" aria-hidden="true"><ellipse class="shade" cx="100" cy="335" rx="62" ry="6" fill="#e0a800"/>
     ${note('a', 14, 60, '#1d1a26')}${note('b', 186, 70, '#d3412a')}
-    <g class="hop">${f.shoes}<g class="sway"><g class="head">${f.hair}</g>${f.neck}<g class="head"><image href="${src}" x="5" y="-6" width="190" height="244"/></g>
+    <g class="hop">${f.shoes}<g class="sway"><g class="head">${f.hair}</g>${f.neck}<g class="head">${FACE[k.id]}</g>
     <g class="skirt">${f.skirt}</g>${f.bodice}<g class="armL">${f.armL}</g><g class="armR">${f.armR}</g>${f.puffs}<g class="head">${f.tiara}</g></g></g></svg>`;
 };
