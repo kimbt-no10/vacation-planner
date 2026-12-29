@@ -2,7 +2,7 @@
 // 링크 모양: https://주소/#home.비밀열쇠 (가족 공용). 누구인지는 첫 화면에서 고르고, 열쇠와 숫자 4자리를 합친 것이 실제 비밀번호.
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==';
 const Store = {
-  accounts: true, local: false, db: null, role: null, names: { k1: '첫째', k2: '둘째' }, hasLink: false, inKakao: /KAKAOTALK/i.test(navigator.userAgent),
+  accounts: true, local: false, db: null, role: null, names: { k1: '언니', k2: '동생' }, hasLink: false, inKakao: /KAKAOTALK/i.test(navigator.userAgent),
   _pics: new Map(), _faces: {},
 
   async open() {

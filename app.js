@@ -20,27 +20,28 @@ const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMin
 /* ---------- 상태 ---------- */
 const COLORS = { coral: '#d3412a', blue: '#1763c6', berry: '#c2255c', teal: '#0b7285' };
 const D = { cfg: null, days: new Map(), points: [], rewards: [], requests: [], goals: [], fixed: [] };
-const S = { who: null, tab: 'day', date: today(), ptab: 'inbox', month: today().slice(0, 7), sheet: null, setup: null, late: false, dead: false, day: today(), pd: 'wk', wk: 0, more: 5 };
+const S = { who: null, tab: 'day', date: today(), ptab: 'inbox', month: today().slice(0, 7), sheet: null, setup: null, late: false, dead: false, day: today(), pk: 'k1', wk: 0, more: 5 };
 let ready = { cfg: false, days: false }, sheetStack = [];
 const kidOf = id => D.cfg?.kids.find(k => k.id === id);
 const dayId = (k, d) => `${k}_${d}`;
 const dayOf = (k, d) => D.days.get(dayId(k, d));
 // 방학 계획표는 아이마다 하나(days/k1_plan). 승인되면 방학 끝까지 날마다의 문서가 만들어짐
 const PLAN = 'plan', planOf = k => dayOf(k, PLAN), planSt = k => planOf(k)?.status || 'none';
-const ON = { all: '매일', wk: '평일만', we: '주말만' }, isWe = d => [0, 6].includes(toDate(d).getDay());
-const meets = (a, b) => (a || 'all') === 'all' || (b || 'all') === 'all' || a === b;
-const itemsOf = day => Object.entries(day?.items || {}).map(([id, i]) => ({ ...i, id, start: int(i.start), len: int(i.len, 30) })).sort((a, b) => a.start - b.start);
+// 계획은 평일에만. 주말은 할 일 없이 쉬는 날(연속 기록은 끊기지 않음)
+const isWe = d => [0, 6].includes(toDate(d).getDay());
+const itemsOf = day => Object.entries(day?.items || {}).filter(([, i]) => i.on !== 'we').map(([id, i]) => ({ ...i, id, start: int(i.start), len: int(i.len, 30) })).sort((a, b) => a.start - b.start);
 const stateOf = day => !day ? 'none' : day.paid ? 'paid' : day.status === 'ok' && day.report ? 'done' : day.status;
 const editable = day => !day || day.status === 'draft' || day.status === 'back';
 const balance = k => D.points.filter(p => p.kid === k).reduce((s, p) => s + int(p.pts), 0);
 const waiting = k => D.requests.filter(r => r.kid === k && r.status === 'wait').reduce((s, r) => s + int(r.cost), 0);
 // 결과가 눈에 보이는 일은 사진이 있어야 완료. 종류는 부모님 설정에서 바꿀 수 있음
 const needs = i => (D.cfg.photo || ['study', 'hw', 'tidy']).includes(i.cat);
+const stLabel = (d, st) => st === 'none' && isWe(d) ? '주말' : LABEL[st];
 const LABEL = { none: '계획 없음', draft: '쓰는 중', sent: '확인 기다림', back: '다시 고치기', ok: '승인된 계획', done: '검사 기다림', paid: '도장 받음', rest: '쉬는 날' };
 const PLABEL = { none: '계획표 만들기', draft: '계획표 쓰는 중', sent: '계획표 확인 중', back: '계획표 고치기', ok: '' };
 function streak(k) {
   let d = today(), n = 0; const hit = x => ['paid', 'done'].includes(stateOf(dayOf(k, x)));
-  const rest = x => stateOf(dayOf(k, x)) === 'rest'; // 쉬는 날은 연속 기록을 끊지 않음
+  const rest = x => stateOf(dayOf(k, x)) === 'rest' || isWe(x); // 주말과 쉬는 날은 연속 기록을 끊지 않음
   if (!hit(d)) d = addDays(d, -1);
   while (hit(d) || rest(d)) { if (hit(d)) n++; d = addDays(d, -1); }
   return n;
@@ -101,10 +102,10 @@ function balanceBars(items) {
 /* ---------- 화면: 시작 ---------- */
 function vSetup() {
   const f = S.setup ||= { n0: Store.names?.k1 || '', n1: Store.names?.k2 || '', a0: 'rabbit', a1: 'penguin', c0: 'berry', c1: 'blue', start: today(), end: '', p1: '', p2: '' };
-  const kid = (i, t, g) => `<section class="kidset" style="--k:${COLORS[f['c' + i]]}"><div class="kidtop">${animal(f['a' + i])}<div><label for="f-n${i}">${t} 이름 (${g}학년)</label>${inp('n' + i, f['n' + i], 'maxlength="10" placeholder="이름이나 별명"')}</div></div>
+  const kid = (i, g) => `<section class="kidset" style="--k:${COLORS[f['c' + i]]}"><div class="kidtop">${animal(f['a' + i])}<div><label for="f-n${i}">${g}학년 아이 이름</label>${inp('n' + i, f['n' + i], 'maxlength="10" placeholder="이름이나 별명"')}</div></div>
     ${chips('a' + i, Object.entries(ANIMALS).map(([k, a]) => [k, a[0]]), f['a' + i])}${colorPick('c' + i, f['c' + i])}</section>`;
   return `<div class="setup"><header class="hero plain"><h1>우리집<br>방학 계획표</h1><p>부모님이 먼저 준비해 주세요. 1분이면 끝나요.</p></header><div class="pad">
-    ${kid(0, '첫째', 6)}${kid(1, '둘째', 2)}
+    ${kid(0, 6)}${kid(1, 2)}
     <section><h2>방학 기간</h2><div class="two"><div><label for="f-start">시작하는 날</label>${inp('start', f.start, 'type="date"')}</div><div><label for="f-end">끝나는 날</label>${inp('end', f.end, 'type="date"')}</div></div></section>
     ${Store.accounts ? '' : `<section><h2>부모님 비밀번호</h2><p>계획 승인과 포인트 지급에 쓰는 숫자 4자리예요. 아이에게는 비밀!</p><div class="two"><div><label for="f-p1">비밀번호</label>${inp('p1', f.p1, 'type="password" inputmode="numeric" maxlength="4"')}</div><div><label for="f-p2">한 번 더</label>${inp('p2', f.p2, 'type="password" inputmode="numeric" maxlength="4"')}</div></div></section>`}
     ${btn('setup', '방학 시작하기', 'go')}</div></div>`;
@@ -114,7 +115,7 @@ const colorPick = (f, cur) => `<div class="chips dots">${Object.entries(COLORS).
 function vWho() {
   const c = D.cfg, left = gap(today(), c.end), n = D.requests.filter(r => r.status === 'wait').length + inbox().length;
   const msg = today() < c.start ? `방학까지 ${gap(today(), c.start)}일` : left < 0 ? '방학이 끝났어요' : left === 0 ? '방학 마지막 날' : `방학이 ${left}일 남았어요`;
-  return `<div class="who"><header><h1>내 얼굴을<br>눌러요!</h1><p>${msg}</p></header><div class="stage">${c.kids.map(k => { const its = itemsOf(dayOf(k.id, today())), st = stateOf(dayOf(k.id, today())); return `<button class="kid" data-a="enter" data-v="${esc(k.id)}" style="--k:${COLORS[k.color]}">${figure(k)}<span><b>${esc(k.name)}</b><em>${Store.accounts && ![k.id, 'parent'].includes(Store.role) ? '' : st === 'ok' || st === 'done' ? `오늘 ${its.filter(i => i.done).length}/${its.length} 했어요` : (st === 'none' || st === 'draft' || st === 'sent' || st === 'back' ? PLABEL[planSt(k.id)] : LABEL[st])}</em></span></button>`; }).join('')}</div>
+  return `<div class="who"><header><h1>내 얼굴을<br>눌러요!</h1><p>${msg}</p></header><div class="stage">${c.kids.map(k => { const its = itemsOf(dayOf(k.id, today())), st = stateOf(dayOf(k.id, today())); return `<button class="kid" data-a="enter" data-v="${esc(k.id)}" style="--k:${COLORS[k.color]}">${figure(k)}<span><b>${esc(k.name)}</b><em>${Store.accounts && ![k.id, 'parent'].includes(Store.role) ? '' : st === 'ok' || st === 'done' ? `오늘 ${its.filter(i => i.done).length}/${its.length} 했어요` : (st === 'none' || st === 'draft' || st === 'sent' || st === 'back' ? PLABEL[planSt(k.id)] || (isWe(today()) ? '주말이에요' : '') : LABEL[st])}</em></span></button>`; }).join('')}</div>
   ${btn('parent', `${icon('lock')} 부모님 ${n && (!Store.accounts || Store.role === 'parent') ? `<i class="n">${n}</i>` : ''}`, 'ghost')}</div>`;
 }
 
@@ -140,7 +141,7 @@ function vKid() {
 }
 function weekStrip(k) {
   const d = toDate(S.date), mon = addDays(S.date, -((d.getDay() + 6) % 7));
-  return `<div class="week">${btn('week', icon('left'), 'arr', -7).replace('<button', '<button aria-label="이전 주"')}${[0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(mon, i); return `<button data-a="date" data-v="${x}" class="s-${stateOf(dayOf(k.id, x))} ${x === today() ? 'now' : ''}" aria-pressed="${x === S.date}" aria-label="${dayName(x)}, ${LABEL[stateOf(dayOf(k.id, x))]}"><span>${DOW[(i + 1) % 7]}</span><b>${toDate(x).getDate()}</b><i></i></button>`; }).join('')}${btn('week', icon('right'), 'arr', 7).replace('<button', '<button aria-label="다음 주"')}</div>`;
+  return `<div class="week">${btn('week', icon('left'), 'arr', -7).replace('<button', '<button aria-label="이전 주"')}${[0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(mon, i); return `<button data-a="date" data-v="${x}" class="s-${stateOf(dayOf(k.id, x))} ${x === today() ? 'now' : ''}" aria-pressed="${x === S.date}" aria-label="${dayName(x)}, ${stLabel(x, stateOf(dayOf(k.id, x)))}"><span>${DOW[(i + 1) % 7]}</span><b>${toDate(x).getDate()}</b><i></i></button>`; }).join('')}${btn('week', icon('right'), 'arr', 7).replace('<button', '<button aria-label="다음 주"')}</div>`;
 }
 function vDay(k) {
   const day = dayOf(k.id, S.date), its = itemsOf(day), st = stateOf(day), isT = S.date === today(), ps = planSt(k.id), c = D.cfg;
@@ -151,9 +152,10 @@ function vDay(k) {
   if (!doing) {
     const go = (t, d, l) => empty(k.animal, t, d, l ? btn('ktab', l, 'go', 'plan') : '');
     b += st === 'rest' ? empty(k.animal, '쉬는 날이에요!', '오늘은 푹 쉬고 신나게 놀아요.') :
+      isWe(S.date) && S.date >= c.start && S.date <= c.end && (ps === 'ok' || S.date !== today()) ? go('주말이에요!', '할 일 없이 푹 쉬어요. 계획표는 평일에만 해요.') :
       S.date < today() ? go('계획표가 없던 날이에요', '오늘부터 하나씩 해 봐요.') :
       ps === 'sent' ? go('부모님이 확인하고 있어요', '부모님이 좋다고 하면 할 일이 여기에 나타나요.', '보낸 계획표 보기') :
-      ps !== 'ok' ? go('방학 계획표를 만들어요', '한 번만 짜 두면 방학 동안 매일 여기에 나타나요.', ps === 'none' ? '계획표 만들기' : '이어서 만들기') :
+      ps !== 'ok' ? go('방학 계획표를 만들어요', '한 번만 짜 두면 평일마다 여기에 나타나요.', ps === 'none' ? '계획표 만들기' : '이어서 만들기') :
       S.date < c.start ? go('아직 방학 전이에요', `${dayName(c.start)}부터 시작해요.`) : S.date > c.end ? go('방학이 끝난 뒤예요', '방학 동안 정말 수고했어요.') : go('할 일을 준비하고 있어요', '잠시 뒤에 나타나요.');
     return `<div class="hero">${weekStrip(k)}<h1>${name}</h1></div><div class="pad">${b}</div>`;
   }
@@ -168,27 +170,24 @@ function vDay(k) {
 }
 // 처음 짜는 아이를 위한 예시. 학년에 맞춰 시간과 개수를 다르게
 const SAMPLE = {
-  big: [['study', 540, 60, 'all'], ['read', 630, 40, 'all'], ['hw', 780, 60, 'wk'], ['sport', 900, 60, 'all'], ['play', 980, 90, 'all'], ['tidy', 1200, 20, 'all']],
-  small: [['study', 570, 30, 'all'], ['read', 630, 30, 'all'], ['sport', 840, 60, 'all'], ['play', 920, 90, 'all'], ['tidy', 1140, 20, 'all']]
+  big: [['study', 540, 60], ['read', 630, 40], ['hw', 780, 60], ['sport', 900, 60], ['play', 980, 90], ['tidy', 1200, 20]],
+  small: [['study', 570, 30], ['read', 630, 30], ['sport', 840, 60], ['play', 920, 90], ['tidy', 1140, 20]]
 };
-const steps = on => `<ol class="steps">${[['짜기', '할 일을 골라요'], ['보내기', '부모님이 봐요'], ['매일 하기', '하나씩 체크해요']].map(([t, d], i) => `<li class="${i === on ? 'on' : ''}"><i>${i + 1}</i><b>${t}</b><span>${d}</span></li>`).join('')}</ol>`;
+const steps = on => `<ol class="steps">${[['짜기', '할 일을 골라요'], ['보내기', '부모님이 봐요'], ['평일마다 하기', '하나씩 체크해요']].map(([t, d], i) => `<li class="${i === on ? 'on' : ''}"><i>${i + 1}</i><b>${t}</b><span>${d}</span></li>`).join('')}</ol>`;
 // 방학 내내 쓰는 계획표
-const onDay = its => its.filter(i => meets(i.on, S.pd));
-const split = its => its.some(i => (i.on || 'all') !== 'all');
-const pdPick = its => split(its) ? `<div class="seg">${[['wk', '평일'], ['we', '주말']].map(([v, t]) => `<button data-a="pd" data-v="${v}" aria-pressed="${S.pd === v}">${t}</button>`).join('')}</div>` : '';
-const planClock = (k, its, act) => { const x = split(its) ? onDay(its) : its; return clock(x, k, { mid: x.length ? x.length + '개' : '', sub: x.length ? '할 일' : '', act }); };
-const when = i => `${(i.on || 'all') === 'all' ? '' : ON[i.on] + ' · '}${hm(i.start)} · ${dur(i.len)}`;
+const planClock = (k, its, act) => { return clock(its, k, { mid: its.length ? its.length + '개' : '', sub: its.length ? '할 일' : '', act }); };
+const when = i => `${hm(i.start)} · ${dur(i.len)}`;
 // 요일마다 정해진 일정(학원 등)과 겹치면 그날만 빠짐
-const skipped = (k, i) => { const f = D.fixed.find(f => f.kid === k && over(i.start, i.len, f) && f.dows.some(d => meets(i.on, [0, 6].includes(d) ? 'we' : 'wk'))); return f ? `<span>${f.dows.map(d => DOW[d]).join('·')}요일은 ‘${esc(f.title)}’ 때문에 빠져요</span>` : ''; };
+const skipped = (k, i) => { const f = D.fixed.find(f => f.kid === k && over(i.start, i.len, f) && f.dows.some(d => d % 6)); return f ? `<span>${f.dows.map(d => DOW[d]).join('·')}요일은 ‘${esc(f.title)}’ 때문에 빠져요</span>` : ''; };
 const fixedList = k => { const fs = D.fixed.filter(f => f.kid === k); return fs.length ? `<h2>정해진 일정</h2><ul class="list">${fs.map(f => `<li>${catTile(f.cat)}<div class="mid"><b>${esc(f.title)}</b><span>${f.dows.map(d => DOW[d]).join('·')}요일 ${hm(f.start)} · ${dur(f.len)}</span></div><span class="tag">${icon('lock')}자동</span></li>`).join('')}</ul>` : ''; };
 const myList = (k, its) => `<h2>내 계획</h2><p class="tip">누르면 시간을 바꿀 수 있어요.</p><ul class="list">${its.map(i => `<li>${catTile(i.cat)}<button class="mid" data-a="edit" data-v="${i.id}"><b>${esc(i.title)}</b><span>${when(i)}</span>${skipped(k.id, i)}</button>${btn('rm', icon('x'), 'ico', i.id).replace('<button', `<button aria-label="${esc(i.title)} 지우기"`)}</li>`).join('')}</ul>
-  ${btn('send', '다 짰어요! 부모님께 보내기', 'go')}<p class="hint">부모님이 좋다고 하면 방학 끝까지 매일 해요.</p>${balanceBars(split(its) ? onDay(its) : its)}`;
+  ${btn('send', '다 짰어요! 부모님께 보내기', 'go')}<p class="hint">월요일부터 금요일까지 해요. 주말은 쉬어요!</p>${balanceBars(its)}`;
 function vPlan(k) {
   const p = planOf(k.id), its = itemsOf(p), st = planSt(k.id), edit = editable(p);
-  const top = `<div class="hero ${its.length ? 'mid1' : 'mini'}"><h1>나의 방학 계획표</h1>${pdPick(its)}${planClock(k, its, edit ? 'edit' : '')}</div>`;
+  const top = `<div class="hero ${its.length ? 'mid1' : 'mini'}"><h1>나의 방학 계획표</h1>${planClock(k, its, edit ? 'edit' : '')}</div>`;
   let b = '';
   if (st === 'sent') b = `<div class="note">${animal(k.animal)}<div><b>부모님이 확인하고 있어요</b><p>그동안은 다시 고칠 수 있어요.</p></div></div>${btn('recall', '다시 고칠래요', 'soft wide')}<h2>보낸 계획표</h2>${plainList(its, k.id)}`;
-  else if (st === 'ok') b = `<div class="note">${icon('lock')}<div><b>${dayName(D.cfg.end)}까지 매일 지켜요</b><p>${p.note ? `“${esc(p.note)}”` : '바꾸고 싶으면 부모님께 말해요.'}</p></div></div>${plainList(its, k.id)}`;
+  else if (st === 'ok') b = `<div class="note">${icon('lock')}<div><b>${dayName(D.cfg.end)}까지 평일마다 지켜요</b><p>${p.note ? `“${esc(p.note)}”` : '바꾸고 싶으면 부모님께 말해요.'}</p></div></div>${plainList(its, k.id)}`;
   else {
     if (st === 'back') b += `<div class="note warn"><b>계획표를 다시 고쳐요</b><p>${esc(p.note) || '한 번 더 살펴봐 주세요.'}</p></div>`;
     const prev = [...D.days.values()].filter(x => x.kid === k.id && x.date !== PLAN && itemsOf(x).some(i => !i.fixed)).sort((a, c) => a.date < c.date ? 1 : -1)[0];
@@ -216,15 +215,16 @@ function diary(k) {
 function badges(k) {
   const paid = [...D.days.values()].filter(d => d.kid === k.id && d.paid).sort((a, b) => a.date < b.date ? -1 : 1), n = {};
   paid.forEach(d => good(d).forEach(i => n[i.cat] = (n[i.cat] || 0) + 1));
-  let run = 0, best = 0, last; paid.forEach(d => { let x = last && addDays(last, 1); while (x && x < d.date && stateOf(dayOf(k.id, x)) === 'rest') x = addDays(x, 1); run = x === d.date ? run + 1 : 1; last = d.date; best = Math.max(best, run); });
+  let run = 0, best = 0, last; paid.forEach(d => { let x = last && addDays(last, 1); while (x && x < d.date && (stateOf(dayOf(k.id, x)) === 'rest' || isWe(x))) x = addDays(x, 1); run = x === d.date ? run + 1 : 1; last = d.date; best = Math.max(best, run); });
   const sum = (...c) => c.reduce((s, x) => s + (n[x] || 0), 0), goals = D.goals.filter(g => g.kid === k.id && int(g.now) >= int(g.target, 1)).length;
   return [['첫 도장', 'etc', paid.length, 1], ['3일 연속', 'sport', best, 3], ['7일 연속', 'sport', best, 7], ['도장 10개', 'etc', paid.length, 10], ['도장 30개', 'etc', paid.length, 30],
-    ['책벌레', 'read', sum('read'), 10], ['공부 대장', 'study', sum('study', 'hw'), 20], ['정리 대장', 'tidy', sum('tidy', 'chore'), 10], ['튼튼이', 'out', sum('sport', 'out'), 10], ['예술가', 'art', sum('art', 'music'), 10], ['목표 달성', 'academy', goals, 1], ['목표 3개', 'academy', goals, 3]]
-    .map(([t, c, v, need]) => ({ t, c, v: Math.min(v, need), need, on: v >= need }));
+    ['책벌레', 'read', sum('read'), 10], ['공부 대장', 'study', sum('study', 'hw'), 20], ['정리 대장', 'tidy', sum('tidy', 'chore'), 10], ['튼튼이', 'out', sum('sport', 'out'), 10], ['예술가', 'art', sum('art', 'music'), 10], ['목표 달성', 'academy', goals, 1], ['목표 3개', 'academy', goals, 3],
+    ['완벽한 하루', 'out', paid.filter(d => good(d).length === itemsOf(d).length).length, 5, 'heart'], ['일기 작가', 'read', paid.filter(d => d.report?.line).length, 10, 'book'], ['사진 작가', 'art', paid.reduce((s, d) => s + itemsOf(d).reduce((a, i) => a + (i.photos?.length || 0), 0), 0), 20, 'cam'], ['포인트 부자', 'play', D.points.filter(p => p.kid === k.id && p.pts > 0).reduce((s, p) => s + int(p.pts), 0), 500, 'gift']]
+    .map(([t, c, v, need, ic]) => ({ t, c, ic, v: Math.min(v, need), need, on: v >= need }));
 }
 function vBook(k) {
   const bs = badges(k);
-  return `<div class="hero low"><h1>나의 방학 일기장</h1><p>뱃지 ${bs.length}개 중 ${bs.filter(b => b.on).length}개를 모았어요</p></div><div class="pad"><div class="badges">${bs.map(b => `<div class="${b.on ? 'on' : ''}"><i style="--c:${b.c === 'etc' ? '#d3412a' : cat(b.c).c}">${b.c === 'academy' ? icon('flag') : svgPath(cat(b.c).p)}</i><b>${b.t}</b><span>${b.on ? '모았어요!' : `${b.v}/${b.need}`}</span></div>`).join('')}</div><h2>하루하루</h2>${diary(k)}</div>`;
+  return `<div class="hero low"><h1>나의 방학 일기장</h1>${btn('tobadge', `뱃지 ${bs.filter(b => b.on).length}/${bs.length}개 보러 가기 ${icon('right')}`, 'more')}</div><div class="pad">${diary(k)}<h2 id="badges">내 뱃지</h2><div class="badges">${bs.map(b => `<div class="${b.on ? 'on' : ''}"><i style="--c:${b.c === 'etc' ? '#d3412a' : cat(b.c).c}">${b.ic ? icon(b.ic) : b.c === 'academy' ? icon('flag') : svgPath(cat(b.c).p)}</i><b>${b.t}</b><span>${b.on ? '모았어요!' : `${b.v}/${b.need}`}</span></div>`).join('')}</div></div>`;
 }
 // 부모님용 한 주 요약
 function weekSum(k) {
@@ -232,7 +232,7 @@ function weekSum(k) {
   const all = on.reduce((s, d) => s + itemsOf(d).length, 0), did = on.flatMap(good), g = { learn: ['배우기', '#2f7de1', 0], move: ['움직이기', '#e8590c', 0], fun: ['놀고 쉬기', '#e2a400', 0] };
   did.forEach(i => { const x = g[cat(i.cat).g]; if (x) x[2] += i.len; }); const max = Math.max(60, ...Object.values(g).map(x => x[2]));
   return `<div class="weeks"><h3>한 주 돌아보기</h3><div class="chips">${[[0, '이번 주'], [-1, '지난주']].map(([v, t]) => `<button data-a="wk" data-v="${v}" aria-pressed="${S.wk === v}">${t}</button>`).join('')}</div>
-    <div class="mrow">${ds.map((d, i) => `<span>${'월화수목금토일'[i]}${d?.report && d.status === 'ok' ? mood(d.report.mood) : '<i></i>'}</span>`).join('')}</div>
+    <div class="mrow">${ds.slice(0, 5).map((d, i) => `<span>${'월화수목금'[i]}${d?.report && d.status === 'ok' ? mood(d.report.mood) : '<i></i>'}</span>`).join('')}</div>
     ${all ? `<p>할 일 ${all}개 중 <b>${did.length}개</b>를 해냈어요 (${Math.round(did.length / all * 100)}%)</p>${Object.values(g).map(([n, c, m]) => `<div class="bar"><span>${n}</span><i><b style="width:${m / max * 100}%;background:${c}"></b></i><em>${dur(m)}</em></div>`).join('')}` : '<p>이 주에는 아직 기록이 없어요.</p>'}</div>`;
 }
 const plainList = (its, k) => `<ul class="list">${its.map(i => `<li>${catTile(i.cat)}<div class="mid"><b>${esc(i.title)}</b><span>${when(i)}</span>${k ? skipped(k, i) : ''}</div></li>`).join('')}</ul>`;
@@ -243,7 +243,7 @@ function vGoals(k) {
 }
 function calendar(k) {
   const [y, m] = S.month.split('-').map(Number), first = new Date(y, m - 1, 1), n = new Date(y, m, 0).getDate(), off = (first.getDay() + 6) % 7;
-  return `<div class="calh">${btn('month', icon('left'), 'ico', -1).replace('<button', '<button aria-label="이전 달"')}<h2>${m}월 도장판</h2>${btn('month', icon('right'), 'ico', 1).replace('<button', '<button aria-label="다음 달"')}</div><div class="cal">${['월', '화', '수', '목', '금', '토', '일'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(off)}${Array.from({ length: n }, (_, i) => { const d = `${S.month}-${pad(i + 1)}`, day = dayOf(k.id, d), st = stateOf(day); return `<button data-a="cal" data-v="${k.id}|${d}" class="${st === 'ok' && d > today() ? '' : 's-' + st} ${d === today() ? 'now' : ''}" aria-label="${dayName(d)}, ${LABEL[st]}${st === 'paid' ? ` ${int(day.paid.pts)}P` : ''}">${st === 'paid' ? '<b>참!</b>' : st === 'rest' ? '쉼' : i + 1}</button>`; }).join('')}</div>`;
+  return `<div class="calh">${btn('month', icon('left'), 'ico', -1).replace('<button', '<button aria-label="이전 달"')}<h2>${m}월 도장판</h2>${btn('month', icon('right'), 'ico', 1).replace('<button', '<button aria-label="다음 달"')}</div><div class="cal">${['월', '화', '수', '목', '금', '토', '일'].map(d => `<span>${d}</span>`).join('')}${'<i></i>'.repeat(off)}${Array.from({ length: n }, (_, i) => { const d = `${S.month}-${pad(i + 1)}`, day = dayOf(k.id, d), st = stateOf(day); return `<button data-a="cal" data-v="${k.id}|${d}" class="${st === 'ok' && d > today() ? '' : 's-' + st} ${d === today() ? 'now' : ''}" aria-label="${dayName(d)}, ${stLabel(d, st)}${st === 'paid' ? ` ${int(day.paid.pts)}P` : ''}">${st === 'paid' ? '<b>참!</b>' : st === 'rest' ? '쉼' : i + 1}</button>`; }).join('')}</div>`;
 }
 function vPoints(k) {
   const bal = balance(k.id), hold = waiting(k.id), have = bal - hold, st = streak(k.id);
@@ -271,16 +271,19 @@ function pInbox(q) {
     ${q.length ? `<h2>선물 요청</h2>${q.map(r => { const k = kidOf(r.kid); return k ? `<div class="job still" style="--k:${COLORS[k.color]}">${animal(k.animal)}<span><b>${esc(r.title)}</b><em>${esc(k.name)}, ${int(r.cost)}P 사용 (지금 ${balance(k.id)}P)</em></span><div class="acts">${btn('rno', '다음에', 'soft', r.id)}${btn('rok', '주기', 'go s', r.id)}</div></div>` : ''; }).join('')}` : ''}
     ${box.length + q.length ? '' : empty('bear', '지금은 할 일이 없어요', '아이가 계획표를 보내거나 하루를 마무리하면 여기에 나타나요.')}</div>`;
 }
+// 부모님 화면 맨 위에서 아이를 고르는 탭
+const kidTabs = () => `<div class="seg kt">${D.cfg.kids.map(k => `<button data-a="pk" data-v="${k.id}" aria-pressed="${S.pk === k.id}">${animal(k.animal)}${esc(k.name)}</button>`).join('')}</div>`;
 function pKids() {
-  return `<div class="hero low"><h1>아이들 현황</h1></div><div class="pad">${D.cfg.kids.map(k => { const d = dayOf(k.id, today()), its = itemsOf(d), gs = D.goals.filter(g => g.kid === k.id), paid = [...D.days.values()].filter(x => x.kid === k.id && x.paid).length; return `<section class="kc" style="--k:${COLORS[k.color]}"><div class="kh">${animal(k.animal)}<div><h2>${esc(k.name)}</h2><p>${planSt(k.id) === 'ok' || d?.status === 'ok' ? `오늘: ${LABEL[stateOf(d)]}` : PLABEL[planSt(k.id)]}${d?.status === 'ok' ? ` ${its.filter(i => i.done).length}/${its.length}` : ''}</p></div><b class="huge">${balance(k.id)}<small>P</small></b></div>
+  return `<div class="hero low"><h1>아이들 현황</h1>${kidTabs()}</div><div class="pad">${D.cfg.kids.filter(k => k.id === S.pk).map(k => { const d = dayOf(k.id, today()), its = itemsOf(d), gs = D.goals.filter(g => g.kid === k.id), paid = [...D.days.values()].filter(x => x.kid === k.id && x.paid).length; return `<section class="kc" style="--k:${COLORS[k.color]}"><div class="kh">${animal(k.animal)}<div><h2>${esc(k.name)}</h2><p>${planSt(k.id) === 'ok' || d?.status === 'ok' ? `오늘: ${stLabel(today(), stateOf(d))}` : PLABEL[planSt(k.id)]}${d?.status === 'ok' ? ` ${its.filter(i => i.done).length}/${its.length}` : ''}</p></div><b class="huge">${balance(k.id)}<small>P</small></b></div>
     <div class="facts"><span>도장 <b>${paid}개</b></span><span>연속 <b>${streak(k.id)}일</b></span></div><div class="three">${btn('review', '방학 계획표', 'soft', k.id + '|' + PLAN)}${btn('cheer', '응원 보내기', 'soft', k.id)}${btn('bonus', '포인트 주기·빼기', 'soft', k.id)}${btn('diary', '일기장', 'soft', k.id)}</div>${weekSum(k)}${calendar(k)}${gs.length ? `<h3>방학 목표</h3>${gs.map(g => goalCard(g)).join('')}` : ''}<details><summary>포인트 기록</summary>${logList(k.id)}</details></section>`; }).join('')}</div>`;
 }
 function pSet() {
-  const c = D.cfg;
-  return `<div class="hero low"><h1>설정</h1></div><div class="pad">
-  <h2>아이</h2>${c.kids.map(k => `<button class="job" style="--k:${COLORS[k.color]}" data-a="kedit" data-v="${k.id}">${animal(k.animal)}<span><b>${esc(k.name)}</b><em>${hm(k.wake)}에 일어나 ${hm(k.bed)}에 자요</em></span>${icon('right')}</button>`).join('')}
-  <h2>정해진 일정</h2><p>학원처럼 요일마다 고정된 일정이에요. 그 요일마다 자동으로 들어가고, 시간이 겹치는 다른 일은 그날만 빠져요.</p>
-  ${D.fixed.length ? `<ul class="log">${D.fixed.map(f => `<li><span><b>${esc(kidOf(f.kid)?.name)}, ${esc(f.title)}</b><br>${f.dows.map(d => DOW[d]).join('·')} ${hm(f.start)}, ${dur(f.len)}</span>${btn('fdel', '삭제', 'txt', f.id)}</li>`).join('')}</ul>` : ''}${btn('fnew', '정해진 일정 추가', 'soft wide')}
+  const c = D.cfg, k = kidOf(S.pk), fx = D.fixed.filter(f => f.kid === k.id);
+  return `<div class="hero low"><h1>설정</h1>${kidTabs()}</div><div class="pad">
+  <h2>${esc(k.name)} 정보</h2><button class="job" style="--k:${COLORS[k.color]}" data-a="kedit" data-v="${k.id}">${animal(k.animal)}<span><b>${esc(k.name)}</b><em>${hm(k.wake)}에 일어나 ${hm(k.bed)}에 자요</em></span>${icon('right')}</button>
+  <h2>${esc(k.name)}의 정해진 일정</h2><p>학원처럼 요일마다 고정된 일정이에요. 그 요일마다 자동으로 들어가고, 시간이 겹치는 다른 일은 그날만 빠져요.</p>
+  ${fx.length ? `<ul class="log">${fx.map(f => `<li><span><b>${esc(f.title)}</b><br>${f.dows.map(d => DOW[d]).join('·')} ${hm(f.start)}, ${dur(f.len)}</span>${btn('fdel', '삭제', 'txt', f.id)}</li>`).join('')}</ul>` : ''}${btn('fnew', '정해진 일정 추가', 'soft wide')}
+  <div class="both">아래는 두 아이에게 함께 적용돼요</div>
   <h2>선물</h2>${D.rewards.length ? `<ul class="log">${[...D.rewards].sort((a, b) => a.cost - b.cost).map(r => `<li><span><b>${esc(r.title)}</b><br>${int(r.cost)}P</span>${btn('rwedit', '수정', 'txt', r.id)}${btn('rwdel', '삭제', 'txt', r.id)}</li>`).join('')}</ul>` : '<p>포인트로 바꿀 수 있는 선물을 정해 주세요. 예시를 넣고 고쳐도 돼요.</p>'}<div class="two">${btn('rwedit', '선물 추가', 'soft')}${D.rewards.length ? '' : btn('rwseed', '예시 5개 넣기', 'soft')}</div>
   <h2>포인트 규칙</h2><button class="job" data-a="rule"><span><b>하나 해낼 때마다 ${int(c.rule.per)}P</b><em>전부 해내면 ${int(c.rule.bonus)}P 더. 줄 때마다 조절할 수 있어요.</em></span>${icon('right')}</button>
   <h2>사진이 필요한 일</h2><p>고른 일은 사진을 올려야 완료할 수 있어요. 나머지는 체크만 하면 돼요.</p><div class="chips">${Object.entries(CATS).filter(([k]) => k !== 'etc').map(([k, v]) => `<button data-a="need" data-v="${k}" aria-pressed="${needs({ cat: k })}">${v.n}</button>`).join('')}</div>
@@ -298,7 +301,7 @@ const kidField = f => `<label>누구의 일정이에요?</label>${chips('kid', D
 const SHEETS = {
   item(f) {
     const s = f.h * 60 + f.m, hit = clash(f);
-    return head(f.id ? '계획 고치기' : cat(f.cat).n) + `<label for="f-title">무엇을 하나요?</label>${inp('title', f.title, `maxlength="20" placeholder="${cat(f.cat).n}"`)}${timePick(f)}<h3>어떤 날에 할까요?</h3>${chips('on', Object.entries(ON), f.on)}<div class="foot">
+    return head(f.id ? '계획 고치기' : cat(f.cat).n) + `<label for="f-title">무엇을 하나요?</label>${inp('title', f.title, `maxlength="20" placeholder="${cat(f.cat).n}"`)}${timePick(f)}<div class="foot">
     ${s + f.len > 1440 ? '<p class="say bad">밤 12시를 넘어요. 시간을 줄여 주세요.</p>' : hit ? `<p class="say bad">그 시간에는 ‘${esc(hit.title)}’ 계획이 있어요. ${freeAt(f) != null ? btn('free', '빈 시간 찾기', 'txt') : ''}</p>` : `<p class="say">${hm(s)}부터 ${hm(s + f.len)}까지</p>`}
     <button class="go" data-a="save" ${hit || s + f.len > 1440 ? 'disabled' : ''}>${f.id ? '고치기' : '계획에 넣기'}</button></div>`;
   },
@@ -326,8 +329,8 @@ const SHEETS = {
     const k = kidOf(f.kid), p = planOf(f.kid), its = itemsOf(p), st = planSt(f.kid);
     let b = head(`${esc(k.name)}의 방학 계획표`);
     if (!its.length) return b + '<p class="say">아직 계획표를 만들지 않았어요.</p>' + fixedList(k.id);
-    b += `<p class="say">${{ draft: '아이가 쓰는 중이에요.', back: '아이가 고치는 중이에요.', sent: '승인을 기다리고 있어요.', ok: `${dayName(D.cfg.end)}까지 매일 지키는 계획이에요.` }[st]}</p><div class="clockbox" style="--k:${COLORS[k.color]}">${pdPick(its)}${planClock(k, its, '')}</div>${plainList(its, k.id)}${fixedList(k.id)}${balanceBars(split(its) ? onDay(its) : its)}`;
-    if (st === 'sent') return b + `<label for="f-msg">아이에게 한마디</label>${inp('msg', f.msg, 'maxlength="80" placeholder="고칠 점이나 응원의 말"')}<div class="two">${btn('sendback', '다시 고치게 하기', 'soft')}${btn('approve', '승인하기', 'go')}</div><p class="hint">승인하면 ${dayName(D.cfg.end)}까지 매일 들어가고, 아이는 고칠 수 없어요.</p>`;
+    b += `<p class="say">${{ draft: '아이가 쓰는 중이에요.', back: '아이가 고치는 중이에요.', sent: '승인을 기다리고 있어요.', ok: `${dayName(D.cfg.end)}까지 평일마다 지키는 계획이에요.` }[st]}</p><div class="clockbox" style="--k:${COLORS[k.color]}">${planClock(k, its, '')}</div>${plainList(its, k.id)}${fixedList(k.id)}${balanceBars(its)}`;
+    if (st === 'sent') return b + `<label for="f-msg">아이에게 한마디</label>${inp('msg', f.msg, 'maxlength="80" placeholder="고칠 점이나 응원의 말"')}<div class="two">${btn('sendback', '다시 고치게 하기', 'soft')}${btn('approve', '승인하기', 'go')}</div><p class="hint">승인하면 ${dayName(D.cfg.end)}까지 평일마다 들어가고, 아이는 고칠 수 없어요.</p>`;
     return b + (st === 'ok' ? btn('unlock', '계획표 다시 짜게 하기', 'soft wide') + '<p class="hint">새 계획표를 승인할 때까지는 지금 계획대로 해요.</p>' : '');
   },
   review(f) {
@@ -343,7 +346,7 @@ const SHEETS = {
   },
   bonus: f => head(`${esc(kidOf(f.kid).name)}의 포인트`) + `${stepper('pts', f.pts, 5, 'P')}<p class="hint">0보다 작게 하면 포인트를 빼요.</p><label for="f-label">이유</label>${inp('label', f.label, 'maxlength="30" placeholder="예: 동생을 도와줘서"')}${btn('bsave', '저장하기', 'go')}`,
   kid: f => head('아이 정보') + `<div class="kidtop">${animal(f.animal)}<div><label for="f-name">이름</label>${inp('name', f.name, 'maxlength="10"')}</div></div>${chips('animal', Object.entries(ANIMALS).map(([k, a]) => [k, a[0]]), f.animal)}${colorPick('color', f.color)}<div class="two"><div><label for="f-wake">일어나는 시간</label>${inp('wake', f.wake, 'type="time" step="600"')}</div><div><label for="f-bed">자는 시간</label>${inp('bed', f.bed, 'type="time" step="600"')}</div></div>${Store.accounts ? '' : `<label for="f-pin">아이 비밀번호 (선택)</label>${inp('pin', f.pin, `type="password" inputmode="numeric" maxlength="4" placeholder="${f.had ? '정해져 있어요. 바꾸려면 입력' : '자매끼리 몰래 못 보게 하려면 4자리'}"`)}${f.had ? btn('kpinoff', '아이 비밀번호 없애기', 'txt') : ''}`}${btn('ksave', '저장하기', 'go')}`,
-  fixed: f => head('정해진 일정') + kidField(f) + `<label for="f-title">이름</label>${inp('title', f.title, 'maxlength="20" placeholder="예: 피아노 학원"')}<h3>무슨 요일이에요?</h3><div class="chips">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button data-a="dow" data-v="${d}" aria-pressed="${f.dows.includes(d)}">${DOW[d]}</button>`).join('')}</div><h3>종류</h3>${chips('cat', ['academy', 'study', 'hw', 'tidy', 'eng', 'music', 'art', 'sport', 'meal', 'etc'].map(c => [c, cat(c).n]), f.cat)}${timePick(f)}<p class="say">${hm(f.h * 60 + f.m)}부터 ${dur(f.len)} 동안</p>${btn('fsave', '저장하기', 'go')}`,
+  fixed: f => head('정해진 일정') + kidField(f) + `<label for="f-title">이름</label>${inp('title', f.title, 'maxlength="20" placeholder="예: 피아노 학원"')}<h3>무슨 요일이에요?</h3><div class="chips">${[1, 2, 3, 4, 5].map(d => `<button data-a="dow" data-v="${d}" aria-pressed="${f.dows.includes(d)}">${DOW[d]}</button>`).join('')}</div><h3>종류</h3>${chips('cat', ['academy', 'study', 'hw', 'tidy', 'eng', 'music', 'art', 'sport', 'meal', 'etc'].map(c => [c, cat(c).n]), f.cat)}${timePick(f)}<p class="say">${hm(f.h * 60 + f.m)}부터 ${dur(f.len)} 동안</p>${btn('fsave', '저장하기', 'go')}`,
   reward: f => head('선물') + `<label for="f-title">선물 이름</label>${inp('title', f.title, 'maxlength="24" placeholder="예: 주말 영화 고르기"')}<h3>필요한 포인트</h3>${stepper('cost', f.cost, 10, 'P')}${btn('rwsave', '저장하기', 'go')}`,
   rule: f => head('포인트 규칙') + `<h3>하나 해낼 때마다</h3>${stepper('per', f.per, 5, 'P')}<h3>전부 해내면 더 주기</h3>${stepper('bonus', f.bonus, 5, 'P')}${btn('rusave', '저장하기', 'go')}`,
   term: f => head('방학 기간') + `<label for="f-start">시작하는 날</label>${inp('start', f.start, 'type="date"')}<label for="f-end">끝나는 날</label>${inp('end', f.end, 'type="date"')}${btn('tsave', '저장하기', 'go')}`,
@@ -370,7 +373,7 @@ const focusKey = () => { const a = document.activeElement; return a?.id ? '#' + 
 const refocus = k => { if (k) { try { ($('#sheet').open ? $('#sheet') : $('#app')).querySelector(k)?.focus({ preventScroll: true }); } catch (e) { /* 무시 */ } } };
 
 /* ---------- 계획 계산 ---------- */
-const others = f => itemsOf(planOf(S.who)).filter(i => i.id !== f.id && meets(i.on, f.on));
+const others = f => itemsOf(planOf(S.who)).filter(i => i.id !== f.id);
 const over = (s, l, i) => s < i.start + i.len && i.start < s + l;
 const clash = f => others(f).find(i => over(f.h * 60 + f.m, f.len, i));
 function freeAt(f) {
@@ -383,8 +386,9 @@ function freeAt(f) {
 const fixedFor = (k, d) => D.fixed.filter(f => f.kid === k && f.dows.includes(toDate(d).getDay()));
 // 계획표에서 하루치 할 일을 만듦: 요일에 맞는 것만 고르고 정해진 일정을 먼저 넣음
 function build(kid, date, plan) {
+  if (isWe(date)) return {};
   const fx = fixedFor(kid, date), out = {};
-  itemsOf(plan).filter(i => meets(i.on, isWe(date) ? 'we' : 'wk') && !fx.some(f => over(f.start, f.len, i))).forEach(i => out[i.id] = { cat: i.cat, title: i.title, start: i.start, len: i.len });
+  itemsOf(plan).filter(i => !fx.some(f => over(f.start, f.len, i))).forEach(i => out[i.id] = { cat: i.cat, title: i.title, start: i.start, len: i.len });
   fx.forEach(f => out['fx' + f.id] = { cat: f.cat, title: f.title, start: f.start, len: f.len, fixed: true });
   return out;
 }
@@ -450,19 +454,19 @@ const A = {
 
   // 계획 쓰기
   add(c) {
-    const its = onDay(itemsOf(planOf(S.who))), k = kidOf(S.who), l = its[its.length - 1], last = l ? l.start + l.len : k.wake;
-    const f = { cat: c, title: cat(c).n, on: 'all', h: 0, m: 0, len: c === 'wash' ? 20 : c === 'meal' ? 30 : 60 }, s0 = Math.min(1380, Math.max(360, Math.ceil(last / 10) * 10)); f.h = Math.floor(s0 / 60); f.m = s0 % 60;
+    const its = itemsOf(planOf(S.who)), k = kidOf(S.who), l = its[its.length - 1], last = l ? l.start + l.len : k.wake;
+    const f = { cat: c, title: cat(c).n, h: 0, m: 0, len: c === 'wash' ? 20 : c === 'meal' ? 30 : 60 }, s0 = Math.min(1380, Math.max(360, Math.ceil(last / 10) * 10)); f.h = Math.floor(s0 / 60); f.m = s0 % 60;
     const s = freeAt(f); if (s != null) { f.h = Math.floor(s / 60); f.m = s % 60; } open('item', f);
   },
-  edit(id) { const i = itemsOf(planOf(S.who)).find(x => x.id === id); if (i) open('item', { id, cat: i.cat, title: i.title, on: i.on || 'all', h: Math.floor(i.start / 60), m: i.start % 60, len: i.len }); },
-  free() { const f = F(), s = freeAt(f); f.h = Math.floor(s / 60); f.m = s % 60; drawSheet(true); }, pd(v) { S.pd = v; redraw(); },
+  edit(id) { const i = itemsOf(planOf(S.who)).find(x => x.id === id); if (i) open('item', { id, cat: i.cat, title: i.title, h: Math.floor(i.start / 60), m: i.start % 60, len: i.len }); },
+  free() { const f = F(), s = freeAt(f); f.h = Math.floor(s / 60); f.m = s % 60; drawSheet(true); },
   async save() {
-    const f = F(), id = f.id || rid(), it = { cat: f.cat, title: f.title.trim() || cat(f.cat).n, start: f.h * 60 + f.m, len: f.len, on: f.on };
-    if (await editDay(S.who, PLAN, canPlan, d => { d.items[id] = it; return d; })) { if (f.on !== 'all') S.pd = f.on; close(true); }
+    const f = F(), id = f.id || rid(), it = { cat: f.cat, title: f.title.trim() || cat(f.cat).n, start: f.h * 60 + f.m, len: f.len };
+    if (await editDay(S.who, PLAN, canPlan, d => { d.items[id] = it; return d; })) close(true);
   },
   rm(id) { const it = clone(planOf(S.who).items[id]), w = S.who; editDay(w, PLAN, canPlan, d => { delete d.items[id]; return d; }).then(ok => ok && toast(`‘${it.title}’ 계획을 지웠어요.`, () => editDay(w, PLAN, canPlan, d => { d.items[id] = it; return d; }))); },
-  copy(from) { const src = itemsOf(dayOf(S.who, from)).filter(i => !i.fixed); editDay(S.who, PLAN, canPlan, d => { src.forEach(i => { if (!Object.values(d.items).some(x => over(i.start, i.len, x))) d.items[rid()] = { cat: i.cat, title: i.title, start: i.start, len: i.len, on: 'all' }; }); return d; }).then(ok => ok && toast('전에 짠 계획을 가져왔어요. 매일 할 수 있게 고쳐 보세요.')); },
-  sample() { const l = SAMPLE[int(kidOf(S.who).grade, 2) >= 4 ? 'big' : 'small']; editDay(S.who, PLAN, d => canPlan(d) || (Object.keys(d?.items || {}).length ? '이미 넣은 계획이 있어요.' : ''), d => { l.forEach(([c, start, len, on]) => d.items[rid() + c] = { cat: c, title: cat(c).n, start, len, on }); return d; }).then(ok => { if (ok) { toast('예시를 넣었어요. 내 마음대로 바꿔 보세요!'); scrollTo(0, 0); } }); },
+  copy(from) { const src = itemsOf(dayOf(S.who, from)).filter(i => !i.fixed); editDay(S.who, PLAN, canPlan, d => { src.forEach(i => { if (!Object.values(d.items).some(x => over(i.start, i.len, x))) d.items[rid()] = { cat: i.cat, title: i.title, start: i.start, len: i.len }; }); return d; }).then(ok => ok && toast('전에 짠 계획을 가져왔어요. 평일마다 할 수 있게 고쳐 보세요.')); },
+  sample() { const l = SAMPLE[int(kidOf(S.who).grade, 2) >= 4 ? 'big' : 'small']; editDay(S.who, PLAN, d => canPlan(d) || (Object.keys(d?.items || {}).length ? '이미 넣은 계획이 있어요.' : ''), d => { l.forEach(([c, start, len]) => d.items[rid() + c] = { cat: c, title: cat(c).n, start, len }); return d; }).then(ok => { if (ok) { toast('예시를 넣었어요. 내 마음대로 바꿔 보세요!'); scrollTo(0, 0); } }); },
   send: () => editDay(S.who, PLAN, d => canPlan(d) || (Object.keys(d?.items || {}).length ? '' : '할 일을 먼저 넣어 주세요.'), d => ({ ...d, status: 'sent', note: '', sentAt: Date.now() })).then(ok => { if (ok) { toast('부모님께 보냈어요!'); scrollTo(0, 0); } }),
   recall: () => editDay(S.who, PLAN, d => d?.status === 'sent' ? '' : '부모님이 이미 확인했어요.', d => ({ ...d, status: 'draft' })),
 
@@ -485,6 +489,7 @@ const A = {
   cheer: k => open('cheer', { kid: k, msg: '' }),
   // 아이는 자기 포인트 문서만 읽을 수 있어서, 0포인트짜리 문서에 응원을 담음
   async csend() { const f = F(); if (!f.msg.trim()) return toast('응원의 말을 적어 주세요.'); if (await put('points/cheer_' + f.kid, { kid: f.kid, pts: 0, cheer: true, label: f.msg.trim(), at: Date.now() })) { close(true); toast('응원을 보냈어요!'); } },
+  tobadge: () => $('#badges').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }), pk(v) { S.pk = v; render(); },
   diary(k) { S.more = 5; open('diary', { kid: k }); },
 
   // 목표
@@ -504,7 +509,7 @@ const A = {
   async approve() {
     const f = F(); let plan;
     if (!await editDay(f.kid, PLAN, d => d?.status === 'sent' ? '' : '아이가 계획표를 다시 고치고 있어요.', d => plan = { ...d, status: 'ok', note: f.msg.trim(), okAt: Date.now() })) return;
-    close(true); try { await sync(f.kid, plan); toast('승인했어요. 방학 끝까지 매일 이 계획대로 해요.'); } catch (e) { toast('승인은 됐는데 날짜별로 넣지 못했어요. 앱을 다시 열면 이어서 넣어요.'); }
+    close(true); try { await sync(f.kid, plan); toast('승인했어요. 방학 끝까지 평일마다 이 계획대로 해요.'); } catch (e) { toast('승인은 됐는데 날짜별로 넣지 못했어요. 앱을 다시 열면 이어서 넣어요.'); }
   },
   async sendback() { const f = F(); if (await editDay(f.kid, f.date, d => d?.status === 'sent' ? '' : '아이가 계획표를 다시 고치고 있어요.', d => ({ ...d, status: 'back', note: f.msg.trim() }))) { close(true); toast('아이에게 돌려보냈어요.'); } },
   async unlock() { const f = F(); if (await editDay(f.kid, PLAN, d => d?.status === 'ok' ? '' : '지금은 바꿀 수 없어요.', d => ({ ...d, status: 'back', note: '계획표를 바꿔도 좋아요.' }))) { close(true); toast('아이가 계획표를 고칠 수 있어요.'); } },
@@ -528,7 +533,7 @@ const A = {
     if (await setCfg(c => { const k = c.kids.find(x => x.id === f.id); Object.assign(k, { name: f.name.trim(), animal: f.animal, color: f.color, wake: mins(f.wake), bed: mins(f.bed) }); if (pin) k.pin = pin; if (v === 'off') delete k.pin; })) { close(true); toast('저장했어요.'); }
   },
   kpinoff() { F().pin = ''; A.ksave('off'); },
-  fnew: () => open('fixed', { kid: D.cfg.kids[0].id, title: '', dows: [], cat: 'academy', h: 14, m: 0, len: 60 }),
+  fnew: () => open('fixed', { kid: S.pk, title: '', dows: [], cat: 'academy', h: 14, m: 0, len: 60 }),
   dow(d) { const f = F(); f.dows = f.dows.includes(+d) ? f.dows.filter(x => x !== +d) : [...f.dows, +d]; drawSheet(); },
   async fsave() { const f = F(); if (!f.title.trim() || !f.dows.length) return toast('이름과 요일을 정해 주세요.'); if (await put('fixed/' + rid(), { kid: f.kid, title: f.title.trim(), cat: f.cat, dows: f.dows, start: f.h * 60 + f.m, len: Math.min(f.len, 1440 - f.h * 60 - f.m) })) close(true); },
   fdel: id => drop('fixed', D.fixed, id), rwdel: id => drop('rewards', D.rewards, id),
