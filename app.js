@@ -286,7 +286,7 @@ function pKids() {
 function pSet() {
   const c = D.cfg, k = kidOf(S.pk), fx = D.fixed.filter(f => f.kid === k.id);
   return `<div class="hero low"><h1>설정</h1>${kidTabs()}</div><div class="pad">
-  <h2>${esc(k.name)} 정보</h2><button class="job" style="--k:${COLORS[k.color]}" data-a="kedit" data-v="${k.id}">${animal(k.animal)}<span><b>${esc(k.name)}</b><em>${hm(k.wake)}에 일어나 ${hm(k.bed)}에 자요</em></span>${icon('right')}</button>
+  <h2>${esc(k.name)} 정보</h2><button class="job" style="--k:${COLORS[k.color]}" data-a="kedit" data-v="${k.id}">${animal(k.animal)}<span><b>${esc(k.name)}</b><em>${hm(k.wake)}에 일어나 ${hm(k.bed)}에 자요</em></span>${icon('right')}</button>${Store.accounts ? btn('kpin', `${icon('lock')} ${esc(k.name)} 비밀번호 바꾸기`, 'soft wide', k.id) : ''}
   <h2>${esc(k.name)}의 정해진 일정</h2><p>학원처럼 요일마다 고정된 일정이에요. 그 요일마다 자동으로 들어가고, 시간이 겹치는 다른 일은 그날만 빠져요.</p>
   ${fx.length ? `<ul class="log">${fx.map(f => `<li><span><b>${esc(f.title)}</b><br>${f.dows.map(d => DOW[d]).join('·')} ${hm(f.start)}, ${dur(f.len)}</span>${btn('fdel', '삭제', 'txt', f.id)}</li>`).join('')}</ul>` : ''}${btn('fnew', '정해진 일정 추가', 'soft wide')}
   <div class="both">아래는 두 아이에게 함께 적용돼요</div>
@@ -356,6 +356,7 @@ const SHEETS = {
   reward: f => head('선물') + `<label for="f-title">선물 이름</label>${inp('title', f.title, 'maxlength="24" placeholder="예: 주말 영화 고르기"')}<h3>필요한 포인트</h3>${stepper('cost', f.cost, 10, 'P')}${btn('rwsave', '저장하기', 'go')}`,
   rule: f => head('포인트 규칙') + `<h3>하나 해낼 때마다</h3>${stepper('per', f.per, 5, 'P')}<h3>전부 해내면 더 주기</h3>${stepper('bonus', f.bonus, 5, 'P')}${btn('rusave', '저장하기', 'go')}`,
   term: f => head('방학 기간') + `<label for="f-start">시작하는 날</label>${inp('start', f.start, 'type="date"')}<label for="f-end">끝나는 날</label>${inp('end', f.end, 'type="date"')}${btn('tsave', '저장하기', 'go')}`,
+  kidpin: f => head(`${esc(f.name)} 비밀번호 바꾸기`) + [['p0', '지금 비밀번호'], ['p1', '새 비밀번호 (숫자 4자리)'], ['p2', '새 비밀번호 한 번 더']].map(([k, t]) => `<label for="f-${k}">${t}</label>${inp(k, f[k], 'type="text" inputmode="numeric" maxlength="4" autocomplete="off"')}`).join('') + `<p class="hint l">바꾸고 나면 아이 폰에서 새 비밀번호로 다시 들어와야 해요.</p>${btn('kpsave', '바꾸기', 'go')}`,
   pinset: f => head('비밀번호 바꾸기') + `<label for="f-p1">새 비밀번호 (숫자 4자리)</label>${inp('p1', f.p1, 'type="password" inputmode="numeric" maxlength="4"')}<label for="f-p2">한 번 더</label>${inp('p2', f.p2, 'type="password" inputmode="numeric" maxlength="4"')}${btn('psave', '바꾸기', 'go')}`
 };
 function open(kind, f, keep) { if (keep && S.sheet) sheetStack.push(S.sheet); else sheetStack = []; S.sheet = { kind, f }; drawSheet(true); }
@@ -551,6 +552,14 @@ const A = {
   async rusave() { const f = F(); if (await setCfg(c => c.rule = { per: f.per, bonus: f.bonus })) close(true); },
   term: () => open('term', { start: D.cfg.start, end: D.cfg.end }),
   async tsave() { const f = F(); if (!f.start || !f.end || f.end < f.start) return toast('날짜를 확인해 주세요.'); if (await setCfg(c => { c.start = f.start; c.end = f.end; })) close(true); },
+  kpin: id => open('kidpin', { kid: id, name: kidOf(id).name, p0: '', p1: '', p2: '' }),
+  async kpsave() {
+    const f = F(); if (f.busy) return; if (!pinOk(f.p0)) return toast('지금 비밀번호 4자리를 적어 주세요.');
+    if (!pinOk(f.p1) || f.p1 !== f.p2) return toast('새 비밀번호 4자리를 똑같이 두 번 적어 주세요.'); if (f.p0 === f.p1) return toast('지금과 다른 비밀번호로 정해 주세요.');
+    f.busy = true;
+    try { await Store.changeKidPin(f.kid, f.p0, f.p1); if (S.sheet?.f === f) close(true); toast(`${f.name} 비밀번호를 바꿨어요. 새 비밀번호를 알려 주세요.`); }
+    catch (e) { toast(e.say || '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'); } finally { f.busy = false; }
+  },
   pinnew: () => open('pinset', { p1: '', p2: '' }),
   async psave() { const f = F(); if (!pinOk(f.p1) || f.p1 !== f.p2) return toast('숫자 4자리를 똑같이 두 번 적어 주세요.'); if (Store.accounts) { try { await Store.changePin(f.p1); } catch (e) { return toast(e.say || '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'); } }
     const p = Store.accounts ? null : await newPin(f.p1); if (Store.accounts || await setCfg(c => c.pin = p)) { close(true); toast('비밀번호를 바꿨어요.'); } }
@@ -665,6 +674,7 @@ async function start(saved) {
   if (!opened) { clearTimeout(slow); S.dead = true; return render(); }
   Object.assign(Store.names, readLocal('vp-names')); S.timer = readLocal('vp-timer');
   connect = () => listen(saved, slow);
+  Store.onOut = () => { turn++; offs.splice(0).forEach(f => f()); S.who = null; close(true); toast('비밀번호가 바뀌었어요. 새 비밀번호로 들어와 주세요.'); };
   S.booted = true;
   if (Store.accounts && !Store.role) { clearTimeout(slow); return render(); }
   connect();
@@ -688,7 +698,7 @@ function listen(saved, slow) {
 // 새 버전이 올라와 페이지가 다시 열려도 쓰던 내용 유지 (비밀번호는 제외)
 window.claude?.hot?.snapshot?.(() => {
   const { who, tab, date, ptab, month } = S, setup = S.setup && { ...S.setup, p1: '', p2: '' };
-  const sh = S.sheet && !['pin', 'pinset', 'photo'].includes(S.sheet.kind) ? { kind: S.sheet.kind, f: { ...S.sheet.f, pin: '', busy: false } } : null;
+  const sh = S.sheet && !['pin', 'pinset', 'kidpin', 'photo'].includes(S.sheet.kind) ? { kind: S.sheet.kind, f: { ...S.sheet.f, pin: '', busy: false } } : null;
   return { S: { who, tab, date, ptab, month, setup }, sheet: sh };
 });
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

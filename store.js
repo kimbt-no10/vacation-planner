@@ -19,6 +19,8 @@ const Store = {
     this.fs.settings({ ignoreUndefinedProperties: true, merge: true });
     if (window.EMULATOR) { this.auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true }); this.fs.useEmulator('127.0.0.1', 8080); }
     this.db = this._db();
+    // 비밀번호가 바뀌어 로그인이 풀리면 첫 화면으로
+    this.auth.onAuthStateChanged(u => { if (!u && this.role) { this.role = null; this.onOut?.(); } });
     if (!this.link) return true;
     // 첫 화면 얼굴: 문서 이름이 링크 열쇠에서 나오므로 링크를 가진 사람만 찾을 수 있음
     try {
@@ -55,6 +57,19 @@ const Store = {
   async changePin(pin) {
     try { await this.auth.currentUser.updatePassword(this._pw(pin)); }
     catch (e) { throw { say: /recent-login/.test(e.code) ? '‘나가기’를 눌러 다시 들어온 뒤에 바꿔 주세요.' : '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; }
+  },
+  // 부모님이 아이 비밀번호를 바꿈. 부모님 로그인은 그대로 두고 잠깐 따로 접속해 처리.
+  // 서버에는 비밀번호를 볼 방법이 없으므로 지금 비밀번호가 맞아야 함
+  async changeKidPin(id, old, pin) {
+    const app = firebase.initializeApp(this.auth.app.options, 'kid-' + Date.now()), auth = app.auth();
+    if (window.EMULATOR) auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true });
+    try {
+      await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+      const { user } = await auth.signInWithEmailAndPassword(this._mail(id), this._pw(old));
+      await user.updatePassword(this._pw(pin));
+    } catch (e) {
+      throw { say: /wrong-password|invalid-credential|invalid-login/.test(e.code) ? '지금 비밀번호가 달라요. 다시 확인해 주세요.' : /too-many/.test(e.code) ? '너무 많이 틀렸어요. 조금 뒤에 다시 해 주세요.' : /network/.test(e.code) ? '인터넷이 끊겼어요. 연결을 확인해 주세요.' : '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };
+    } finally { app.delete().catch(() => {}); }
   },
   // 승인된 계획표를 날마다의 계획 문서로 한꺼번에 저장. 체크·사진(prog)은 건드리지 않음
   async saveDays(sets, dels) {
