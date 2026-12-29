@@ -84,17 +84,19 @@ const bodice = (c, d) => `<path d="M76 217q24 19 48 0l7 6-11 32q-20 8-40 0L69 22
 const shoes = c => `<path class="footL" d="M72 334q2-12 14-12 9 0 9 12z" fill="${c}"/><path class="footR" d="M105 334q0-12 9-12 12 0 14 12z" fill="${c}"/>`;
 const puff = (x, c, l) => `<circle cx="${x}" cy="229" r="14" fill="${c}"/><path d="M${x - 8} 224q4-6 10-5" fill="none" stroke="${l}" stroke-width="4" stroke-linecap="round"/>`;
 const bow = (x, y, c) => `<path d="M${x} ${y}l-12-7v14zM${x} ${y}l12-7v14z" fill="${c}"/><circle cx="${x}" cy="${y}" r="4" fill="#ffd43b"/>`;
+// 별 요술봉을 든 팔
+const wandArm = skin => limb('M136 236L160 250', skin, 12) + '<path d="M156 270L170 226" stroke="#c98a00" stroke-width="5" stroke-linecap="round"/><path transform="translate(173 214)" d="M0-17l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#fff" stroke="#c98a00" stroke-width="2.5" stroke-linejoin="round"/><circle cx="161" cy="252" r="7" fill="' + skin + '"/>';
 const FIGS = {
   // 분홍 드레스와 별 요술봉
   k1: { hair: '<path d="M54 165h92l2 58H52z" fill="#1f1b1e"/>', shoes: shoes('#b93a6e'), neck: neck('k1'), bodice: bodice('#e0568b', '#b93a6e') + bow(100, 254, '#fff'),
     skirt: skirt('#e0568b', '#b93a6e', '#ffd9e6') + gem(100, 278, '#e0568b') + gem(92, 300, '#e0568b') + gem(110, 304, '#e0568b'),
     armL: limb('M64 236L46 262', SKIN.k1, 12),
-    armR: limb('M136 236L160 250', SKIN.k1, 12) + '<path d="M156 270L170 226" stroke="#c98a00" stroke-width="5" stroke-linecap="round"/><path transform="translate(173 214)" d="M0-17l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z" fill="#fff" stroke="#c98a00" stroke-width="2.5" stroke-linejoin="round"/><circle cx="161" cy="252" r="7" fill="' + SKIN.k1 + '"/>',
+    armR: wandArm(SKIN.k1),
     puffs: puff(64, '#e0568b', '#ffc2d8') + puff(136, '#e0568b', '#ffc2d8'), tiara: tiara(18, '#e0568b') },
-  // 하늘색 드레스
+  // 하늘색 드레스와 별 요술봉
   k2: { hair: '', shoes: shoes('#2369b8'), neck: neck('k2'), bodice: bodice('#3d8fe0', '#2369b8') + bow(100, 254, '#ffd9e6'),
     skirt: skirt('#3d8fe0', '#2369b8', '#dceeff') + '<g fill="#fff" stroke="#3d8fe0" stroke-width="1.5"><circle cx="100" cy="278" r="4"/><circle cx="90" cy="300" r="4"/><circle cx="111" cy="304" r="4"/></g>',
-    armL: limb('M64 236L44 258', SKIN.k2, 12), armR: limb('M136 236L156 258', SKIN.k2, 12),
+    armL: limb('M64 236L44 258', SKIN.k2, 12), armR: wandArm(SKIN.k2),
     puffs: puff(64, '#3d8fe0', '#cfe6ff') + puff(136, '#3d8fe0', '#cfe6ff'), tiara: tiara(18, '#3d8fe0') }
 };
 const note = (cls, x, y, c) => `<g class="note1 ${cls}"><path transform="translate(${x} ${y})" d="M0 0V-20l12-4V-4" fill="none" stroke="${c}" stroke-width="3.5" stroke-linejoin="round"/><circle cx="${x - 4}" cy="${y}" r="5" fill="${c}"/><circle cx="${x + 8}" cy="${y - 4}" r="5" fill="${c}"/></g>`;

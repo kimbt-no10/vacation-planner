@@ -115,14 +115,20 @@ const colorPick = (f, cur) => `<div class="chips dots">${Object.entries(COLORS).
 function vWho() {
   const c = D.cfg, left = gap(today(), c.end), n = D.requests.filter(r => r.status === 'wait').length + inbox().length;
   const msg = today() < c.start ? `방학까지 ${gap(today(), c.start)}일` : left < 0 ? '방학이 끝났어요' : left === 0 ? '방학 마지막 날' : `방학이 ${left}일 남았어요`;
-  return `<div class="who"><header><h1>내 얼굴을<br>눌러요!</h1><p>${msg}</p></header><div class="stage">${c.kids.map(k => { const its = itemsOf(dayOf(k.id, today())), st = stateOf(dayOf(k.id, today())); return `<button class="kid" data-a="enter" data-v="${esc(k.id)}" style="--k:${COLORS[k.color]}">${figure(k)}<span><b>${esc(k.name)}</b><em>${Store.accounts && ![k.id, 'parent'].includes(Store.role) ? '' : st === 'ok' || st === 'done' ? `오늘 ${its.filter(i => i.done).length}/${its.length} 했어요` : (st === 'none' || st === 'draft' || st === 'sent' || st === 'back' ? PLABEL[planSt(k.id)] || (isWe(today()) ? '주말이에요' : '') : LABEL[st])}</em></span></button>`; }).join('')}</div>
+  return `<div class="who"><header>${title()}<p>${msg}</p></header><div class="stage">${c.kids.map(k => { const its = itemsOf(dayOf(k.id, today())), st = stateOf(dayOf(k.id, today())); return `<button class="kid" data-a="enter" data-v="${esc(k.id)}" style="--k:${COLORS[k.color]}">${figure(k)}<span><b>${esc(k.name)}</b><em>${Store.accounts && ![k.id, 'parent'].includes(Store.role) ? '' : st === 'ok' || st === 'done' ? `오늘 ${its.filter(i => i.done).length}/${its.length} 했어요` : (st === 'none' || st === 'draft' || st === 'sent' || st === 'back' ? PLABEL[planSt(k.id)] || (isWe(today()) ? '주말이에요' : '') : LABEL[st])}</em></span></button>`; }).join('')}</div>
   ${btn('parent', `${icon('lock')} 부모님 ${n && (!Store.accounts || Store.role === 'parent') ? `<i class="n">${n}</i>` : ''}`, 'ghost')}</div>`;
 }
 
+// 첫 화면 제목: 글자가 하나씩 차례로 통통 튀는 물결
+function title() {
+  let n = 0; const wave = t => [...t].map(c => c === ' ' ? ' ' : `<i style="--n:${n++}">${esc(c)}</i>`).join('');
+  const { k1, k2 } = Store.names, sub = '2026년 겨울방학 계획';
+  return `<h1 class="title" aria-label="${esc(k1)}/${esc(k2)} - ${sub}"><span aria-hidden="true"><b class="t1">${wave(k1)}</b><b>${wave('/')}</b><b class="t2">${wave(k2)}</b></span><small aria-hidden="true">${wave(sub)}</small></h1>`;
+}
 // 로그인 전 첫 화면(Firebase 버전): 가족 링크를 가진 사람에게만 얼굴이 보임
 function vGate() {
   if (!Store.hasLink) return '<div class="who gate"><header><h1>우리집<br>방학 계획표</h1></header><p>가족 링크로 열어 주세요.</p></div>';
-  return `<div class="who"><header><h1>내 얼굴을<br>눌러요!</h1></header><div class="stage">${[['k1', 'berry'], ['k2', 'blue']].map(([id, c]) => `<button class="kid" data-a="enter" data-v="${id}" style="--k:${COLORS[c]}">${figure({ id })}<span><b>${esc(Store.names[id])}</b></span></button>`).join('')}</div>
+  return `<div class="who"><header>${title()}</header><div class="stage">${[['k1', 'berry'], ['k2', 'blue']].map(([id, c]) => `<button class="kid" data-a="enter" data-v="${id}" style="--k:${COLORS[c]}">${figure({ id })}<span><b>${esc(Store.names[id])}</b></span></button>`).join('')}</div>
   ${btn('parent', `${icon('lock')} 부모님`, 'ghost')}${Store.inKakao ? '<p class="kakao">카카오톡 메뉴에서 ‘다른 브라우저로 열기’를 누르면 다음에도 바로 열려요.</p>' : ''}</div>`;
 }
 // 비밀번호를 받고, 다른 사람으로 바뀌면 앞사람의 자료를 비운 뒤 새로 연결
@@ -594,12 +600,12 @@ const keepLocal = (k, v) => { try { v == null ? localStorage.removeItem(k) : loc
 const readLocal = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 // 앱을 켜 둔 채 날이 바뀌면 오늘로 넘김
 function newDay() { const t = today(); if (S.day === t) return; if (S.date === S.day) { S.date = t; S.month = t.slice(0, 7); } S.day = t; }
-// 새 버전이 올라왔으면 다시 열기. 쓰는 중이거나 부모님 화면일 때는 미룸
+// 새 버전이 올라왔으면 다시 열기. 창을 열고 쓰는 중일 때는 미룸
 async function checkNew() {
-  if (S.sheet || S.setup || S.who === 'parent') return;
+  if (S.sheet || S.setup) return;
   try {
     const v = /app\.js\?v=\d+/, now = v.exec($('script[src^="app.js"]').src)?.[0], neu = v.exec(await (await fetch('./', { cache: 'no-store' })).text())?.[0];
-    if (!now || !neu || now === neu || sessionStorage.getItem('vp-new') === neu || S.sheet || S.who === 'parent') return;
+    if (!now || !neu || now === neu || sessionStorage.getItem('vp-new') === neu || S.sheet) return;
     sessionStorage.setItem('vp-new', neu); location.reload();
   } catch (e) { /* 다음에 다시 확인 */ }
 }
