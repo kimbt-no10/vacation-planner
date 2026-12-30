@@ -58,17 +58,25 @@ const Store = {
     try { await this.auth.currentUser.updatePassword(this._pw(pin)); }
     catch (e) { throw { say: /recent-login/.test(e.code) ? '‘나가기’를 눌러 다시 들어온 뒤에 바꿔 주세요.' : '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; }
   },
+  // 아이 비밀번호 보관: points의 kid가 'parent'인 문서는 규칙상 부모님만 읽고 쓸 수 있음(아이는 자기 kid 문서만)
+  _pin(id) { return this.fs.doc('points/pin_' + id); },
+  async knowsKidPin(id) { return (await this._pin(id).get()).exists; },
   // 부모님이 아이 비밀번호를 바꿈. 부모님 로그인은 그대로 두고 잠깐 따로 접속해 처리.
-  // 서버에는 비밀번호를 볼 방법이 없으므로 지금 비밀번호가 맞아야 함
+  // old가 없으면 보관해 둔 것으로 확인. 보관한 것과 다르면(Cloud Shell에서 바꾼 경우) { ask: true }로 직접 물어보게 함
   async changeKidPin(id, old, pin) {
-    const app = firebase.initializeApp(this.auth.app.options, 'kid-' + Date.now()), auth = app.auth();
+    const app = firebase.initializeApp(this.auth.app.options, 'kid-' + Date.now()), auth = app.auth(), wrong = e => /wrong-password|invalid-credential|invalid-login/.test(e.code);
     if (window.EMULATOR) auth.useEmulator('http://127.0.0.1:9099', { disableWarnings: true });
     try {
       await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
-      const { user } = await auth.signInWithEmailAndPassword(this._mail(id), this._pw(old));
+      const kept = old ? null : (await this._pin(id).get()).data();
+      let user, now;
+      for (now of old ? [old] : [kept?.pin, kept?.was].filter(Boolean)) { try { user = (await auth.signInWithEmailAndPassword(this._mail(id), this._pw(now))).user; break; } catch (e) { if (!wrong(e)) throw e; } }
+      if (!user) throw { ask: true, say: old ? '지금 비밀번호가 달라요. 다시 확인해 주세요.' : '보관된 비밀번호와 달라요. 지금 비밀번호를 한 번만 적어 주세요.' };
+      // 먼저 새것과 옛것을 함께 보관해, 중간에 끊겨도 둘 중 하나로 다시 바꿀 수 있음
+      await this._pin(id).set({ kid: 'parent', pts: 0, pin, was: now, at: Date.now() });
       await user.updatePassword(this._pw(pin));
     } catch (e) {
-      throw { say: /wrong-password|invalid-credential|invalid-login/.test(e.code) ? '지금 비밀번호가 달라요. 다시 확인해 주세요.' : /too-many/.test(e.code) ? '너무 많이 틀렸어요. 조금 뒤에 다시 해 주세요.' : /network/.test(e.code) ? '인터넷이 끊겼어요. 연결을 확인해 주세요.' : '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };
+      throw e.say ? e : { say: /too-many/.test(e.code) ? '너무 많이 틀렸어요. 조금 뒤에 다시 해 주세요.' : /network|unavailable/.test(e.code) ? '인터넷이 끊겼어요. 연결을 확인해 주세요.' : '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };
     } finally { app.delete().catch(() => {}); }
   },
   // 승인된 계획표를 날마다의 계획 문서로 한꺼번에 저장. 체크·사진(prog)은 건드리지 않음
